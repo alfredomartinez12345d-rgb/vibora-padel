@@ -1017,3 +1017,4 @@ Esta está completa: entrarás en otra liga de su grupo con sitio (o en una nuev
 re: «([^»]+)» estaba completa: entras en «([^»]+)» => “$1” was full: you join “$2”
 ⏳ Los clausulazos cierran 24 h antes del torneo. => ⏳ Buyouts close 24 h before the tournament.
 Los clausulazos cierran 24 h antes del torneo. => Buyouts close 24 h before the tournament.
+/15 mánagers => /15 managers

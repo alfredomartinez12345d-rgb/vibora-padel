@@ -5,7 +5,7 @@
 -- del fantasy anterior (supabase/fantasy.sql), que ya está instalada.
 --
 -- Reglas:
---   · Ligas de hasta 58 mánagers: solo chicos (M), solo chicas (F) o mixta (X).
+--   · Ligas de hasta 15 mánagers (si se llena, el mismo enlace lleva a otra de su grupo): solo chicos (M), solo chicas (F) o mixta (X).
 --   · Cada jugador solo puede ser de un mánager dentro de la liga.
 --   · Al entrar, un sobre con 4 jugadores (2 de relleno, 1 bueno del 21 al 40
 --     y 1 estrella; el top 6 sale muy poco) que vale entre 45 y 60 M, y 100 M para fichar.
@@ -264,7 +264,7 @@ language sql immutable as $$
     when 'sobre_max'  then 60       -- valor máximo del sobre inicial
     when 'liga_oferta' then 0.10    -- la liga ofrece por lo que está en venta: valor ± 10 %
     when 'plantilla'  then 6        -- jugadores como máximo
-    when 'miembros'   then 58       -- mánagers por liga
+    when 'miembros'   then 15       -- mánagers por liga (antes 58; desde el Finals de 2026, siempre 15)
     when 'mercado'    then 8        -- jugadores libres en el mercado diario
     when 'credito'    then 0.2      -- se puede pujar hasta caja + 20 % de la plantilla
     when 'clausula'   then 1.25     -- cláusula inicial = 1,25 × lo pagado
@@ -640,8 +640,8 @@ drop function if exists public.m_ver_liga(text);
 create or replace function public.m_ver_liga(p_codigo text)
 returns table (nombre text, genero char, clausulas boolean, miembros bigint, lleno boolean, tope int, formato text, desborda boolean)
 language sql stable security definer set search_path = public as $$
-  select l.nombre, l.genero, l.clausulas, count(m.user_id), count(m.user_id) >= m_tope(l.id, 'miembros') and l.formato <> 'finals',
-         m_tope(l.id, 'miembros')::int, l.formato, count(m.user_id) >= m_tope(l.id, 'miembros') and l.formato = 'finals'
+  select l.nombre, l.genero, l.clausulas, count(m.user_id), false,
+         m_tope(l.id, 'miembros')::int, l.formato, count(m.user_id) >= m_tope(l.id, 'miembros')
   from m_ligas l left join m_miembros m on m.liga = l.id
   where l.codigo = upper(trim(p_codigo)) group by l.id
 $$;
@@ -681,7 +681,7 @@ begin
     exit when not exists (select 1 from m_ligas where codigo = cod);
   end loop;
   insert into m_ligas (nombre, codigo, genero, clausulas, hora, cierre, creador, publica, formato, desde, madre)
-    values (nombre_, cod, 'X', raiz.clausulas, raiz.hora, raiz.cierre, auth.uid(), false, 'finals', raiz.desde, raiz.id)
+    values (nombre_, cod, raiz.genero, raiz.clausulas, raiz.hora, raiz.cierre, auth.uid(), false, raiz.formato, raiz.desde, raiz.id)
     returning * into l;
   perform m_nuevo_mercado(l.id);
   return l;
@@ -697,8 +697,8 @@ begin
   select * into l from m_ligas where codigo = upper(trim(p_codigo)) for update;
   if l.id is null then raise exception 'No hay ninguna liga con ese código.'; end if;
   if exists (select 1 from m_miembros where liga = l.id and user_id = auth.uid()) then return l.id; end if;
-  -- Finals: el mismo enlace sirve siempre. Si está llena, a otra liga de su grupo con hueco; si no hay, se crea la siguiente
-  if l.formato = 'finals' then
+  -- El mismo enlace sirve siempre: si está llena, a otra liga de su grupo con hueco; si no hay, se crea la siguiente
+  if not l.publica then
     l := m_fin_hueco(l.id);
     if exists (select 1 from m_miembros where liga = l.id and user_id = auth.uid()) then return l.id; end if;
   end if;
@@ -1773,7 +1773,7 @@ alter table public.m_respaldo enable row level security;
 -- Uso: select m_finals_arrancar(false);   y luego   select m_finals_arrancar(true);
 create or replace function public.m_finals_arrancar(p_hacer boolean) returns text
 language plpgsql security definer set search_path = public as $$
-declare nm int; nf int; l record; g int; k int; i int; orden uuid[]; nueva uuid; cod text; txt text := ''; u uuid;
+declare nm int; nf int; l record; g int; k int; j int; i int; orden uuid[]; nombre_ text; nueva uuid; cod text; txt text := ''; u uuid;
   tope int := m_cfg('fin_miembros')::int; nligas int := 0; ndiv int := 0; nmov int := 0; nsob int := 0; ahora timestamptz := now();
 begin
   select count(*) filter (where genero = 'M'), count(*) filter (where genero = 'F') into nm, nf from m_jugadores where finals;
@@ -1813,8 +1813,13 @@ begin
         cod := (select string_agg(substr('ABCDEFGHJKLMNPQRSTUVWXYZ23456789', 1 + floor(random() * 32)::int, 1), '') from generate_series(1, 6));
         exit when not exists (select 1 from m_ligas where codigo = cod);
       end loop;
+      -- nombre: «NOMBRE 2», «NOMBRE 3»… (el primer número libre del grupo)
+      nombre_ := left(l.nombre, 27) || ' ' || k; j := k;
+      while exists (select 1 from m_ligas x where x.nombre = nombre_ and (x.id = l.id or x.madre = l.id)) loop
+        j := j + 1; nombre_ := left(l.nombre, 27) || ' ' || j;
+      end loop;
       insert into m_ligas (nombre, codigo, genero, clausulas, hora, cierre, creador, publica, formato, desde, madre)
-        values (left(l.nombre, 27) || ' ' || k, cod, 'X', l.clausulas, l.hora, l.cierre,
+        values (nombre_, cod, 'X', l.clausulas, l.hora, l.cierre,
                 case when l.publica then null else orden[k] end, l.publica, 'finals', ahora, l.id)
         returning id into nueva;
       i := k;
@@ -1830,7 +1835,7 @@ begin
         i := i + g;
       end loop;
       perform m_push((select array_agg(user_id) from m_miembros where liga = nueva), '🏆 Tu liga para el Finals',
-        'Ahora juegas en «' || left(l.nombre, 27) || ' ' || k || '» (' || (select count(*) from m_miembros where liga = nueva) || ' mánagers). ¡Abre tu sobre!');
+        'Ahora juegas en «' || nombre_ || '» (' || (select count(*) from m_miembros where liga = nueva) || ' mánagers). ¡Abre tu sobre!');
       ndiv := ndiv + 1;
     end loop;
   end loop;
@@ -1857,26 +1862,23 @@ begin
     || ', ' || nsob || ' sobres repartidos.';
 end $$;
 
--- Al acabar el Finals, todo vuelve a como estaba: cada mánager regresa a su liga de siempre (las ligas
--- divididas se juntan otra vez) con el equipo, la caja y la alineación que tenía al arrancar (m_respaldo).
--- Quien entró durante el Finals se queda en su liga y recibe un sobre normal. La clasificación empieza de cero.
--- Primero se simula (p_hacer = false); con p_hacer = true se hace.
+-- Al acabar el Finals: cada mánager se queda en su liga (las ligas son siempre de 15) y recupera ahí el equipo,
+-- la caja y la alineación que tenía al arrancar (m_respaldo). Quien entró durante el Finals recibe un sobre normal.
+-- La clasificación empieza de cero. Primero se simula (p_hacer = false); con p_hacer = true se hace.
 -- Uso: select m_finals_terminar(false);   y luego   select m_finals_terminar(true);
 create or replace function public.m_finals_terminar(p_hacer boolean) returns text
 language plpgsql security definer set search_path = public as $$
-declare g timestamptz; r record; cur uuid; nuevo_ uuid; l record; u uuid; nvuelve int := 0; nmov int := 0; nnuevo int := 0; nborra int := 0;
-  vivas int; ahora timestamptz := now();
+declare g timestamptz; r record; l record; u uuid; dest uuid; nvuelve int := 0; nnuevo int := 0; nborra int := 0; ahora timestamptz := now();
 begin
   if m_modo() <> 'finals' then raise exception 'El Finals no está en marcha.'; end if;
   select max(guardado) into g from m_respaldo;
   if g is null then raise exception 'No hay copia de los equipos guardada.'; end if;
   if not p_hacer then
     select count(*) into nvuelve from m_respaldo rs
-      where rs.guardado = g and exists (select 1 from m_ligas where id = rs.liga) and exists (select 1 from perfiles where id = rs.user_id)
-        and exists (select 1 from m_miembros m join m_ligas x on x.id = m.liga where m.user_id = rs.user_id and (x.id = rs.liga or x.madre = rs.liga));
-    select count(*) into vivas from m_ligas where madre is not null;
-    return 'SIMULACIÓN: ' || nvuelve || ' mánagers recuperan su equipo y su liga de siempre; ' || vivas
-      || ' ligas que salieron del Finals se juntan con la suya (las que se queden vacías se borran). Para hacerlo: select m_finals_terminar(true);';
+      where rs.guardado = g and exists (select 1 from m_miembros m join m_ligas x on x.id = m.liga
+                                        where m.user_id = rs.user_id and (x.id = rs.liga or x.madre = rs.liga));
+    return 'SIMULACIÓN: ' || nvuelve || ' mánagers recuperan su equipo de antes del Finals en la liga en la que están ahora. '
+      || 'Quien entró durante el Finals recibe un sobre normal. Para hacerlo: select m_finals_terminar(true);';
   end if;
 
   update m_config set valor = 'normal' where clave = 'modo';
@@ -1885,74 +1887,45 @@ begin
   delete from m_plantilla;
   delete from m_alineacion;
   update m_ofertas set estado = 'cancelada', resuelta = ahora where estado = 'pendiente';
-  -- 1) Cada uno a su liga de siempre
-  for r in select * from m_respaldo rp where rp.guardado = g and exists (select 1 from m_ligas where id = rp.liga) loop
-    continue when exists (select 1 from m_miembros where liga = r.liga and user_id = r.user_id);
-    select m.liga into cur from m_miembros m join m_ligas x on x.id = m.liga
-      where m.user_id = r.user_id and x.madre = r.liga limit 1;
-    continue when cur is null;   -- se fue de la liga durante el Finals: no vuelve
-    insert into m_miembros (liga, user_id, caja, unido, visto)
-      select r.liga, user_id, 0, unido, visto from m_miembros where liga = cur and user_id = r.user_id;
-    delete from m_miembros where liga = cur and user_id = r.user_id;
-    delete from m_seguidos where liga = cur and user_id = r.user_id;
-    delete from m_chat_leido where liga = cur and user_id = r.user_id;
-    nmov := nmov + 1;
-  end loop;
-  -- 1b) Quien llegó durante el Finals a una liga dividida: todos juntos en las menos ligas posibles del grupo
-  --     (primero la original, luego las demás por antigüedad), para que nadie se quede solo en una liga
-  for l in select distinct madre as raiz from m_ligas where madre is not null loop
-    for u, cur in select m.user_id, m.liga from m_miembros m join m_ligas x on x.id = m.liga
-                   where x.madre = l.raiz
-                     and not exists (select 1 from m_respaldo rp where rp.guardado = g and rp.liga = m.liga and rp.user_id = m.user_id)
-                   order by x.creada, m.unido loop
-      select x.id into nuevo_ from m_ligas x
-        where (x.id = l.raiz or x.madre = l.raiz) and (select count(*) from m_miembros m where m.liga = x.id) < m_cfg('miembros')
-        order by (x.id = l.raiz) desc, x.creada limit 1;
-      continue when nuevo_ is null or nuevo_ = cur
-        or (select x.creada from m_ligas x where x.id = nuevo_) > (select x.creada from m_ligas x where x.id = cur) and nuevo_ <> l.raiz;
-      insert into m_miembros (liga, user_id, caja, unido, visto)
-        select nuevo_, user_id, 0, unido, visto from m_miembros where liga = cur and user_id = u;
-      delete from m_miembros where liga = cur and user_id = u;
-      delete from m_seguidos where liga = cur and user_id = u;
-      delete from m_chat_leido where liga = cur and user_id = u;
-    end loop;
-  end loop;
-  -- 2) Ligas normales otra vez, como eran, y clasificación desde cero
-  update m_ligas lg set formato = 'normal', desde = ahora, mercado = '{}', madre = null,
-         genero = coalesce((select rs.liga_genero from m_respaldo rs where rs.guardado = g and rs.liga = lg.id limit 1), lg.genero);
+  -- 1) Ligas normales otra vez (de 15), cada una con el tipo que tenía la liga de la que salió, y clasificación desde cero
+  update m_ligas lg set formato = 'normal', desde = ahora, mercado = '{}',
+         genero = coalesce((select rs.liga_genero from m_respaldo rs where rs.guardado = g and rs.liga = coalesce(lg.madre, lg.id) limit 1), lg.genero);
   update m_miembros set sobre = '{}', sobre_visto = true, clausulazo = null, caja = 0;
-  -- 3) Su equipo de antes, tal cual
-  for r in select rp.* from m_respaldo rp join m_miembros m on m.liga = rp.liga and m.user_id = rp.user_id where rp.guardado = g loop
+  -- 2) Su equipo de antes, tal cual, en la liga en la que está ahora (la de siempre o la que le tocó al dividirla)
+  for r in select * from m_respaldo rs where rs.guardado = g loop
+    select m.liga into dest from m_miembros m join m_ligas x on x.id = m.liga
+      where m.user_id = r.user_id and (x.id = r.liga or x.madre = r.liga) order by (x.id = r.liga) desc limit 1;
+    continue when dest is null;   -- se fue de la liga durante el Finals
     insert into m_plantilla (liga, jugador, user_id, precio, clausula, protegido)
-      select r.liga, (x->>'jugador')::int, r.user_id, (x->>'precio')::numeric, (x->>'clausula')::numeric, ahora
+      select dest, (x->>'jugador')::int, r.user_id, (x->>'precio')::numeric, (x->>'clausula')::numeric, ahora
         from jsonb_array_elements(r.jugadores) x
         where exists (select 1 from m_jugadores j where j.id = (x->>'jugador')::int)
       on conflict do nothing;
-    update m_miembros set caja = coalesce(r.caja, 0) where liga = r.liga and user_id = r.user_id;
+    update m_miembros set caja = coalesce(r.caja, 0) where liga = dest and user_id = r.user_id;
     insert into m_alineacion (liga, user_id, jugadores, capitan)
-      values (r.liga, r.user_id,
-              coalesce((select array_agg(j order by k) from unnest(r.alineacion) with ordinality z(j, k) where exists (select 1 from m_plantilla p where p.liga = r.liga and p.user_id = r.user_id and p.jugador = j)), '{}'),
-              case when exists (select 1 from m_plantilla p where p.liga = r.liga and p.user_id = r.user_id and p.jugador = r.capitan) then r.capitan end)
+      values (dest, r.user_id,
+              coalesce((select array_agg(j order by k) from unnest(r.alineacion) with ordinality z(j, k) where exists (select 1 from m_plantilla p where p.liga = dest and p.user_id = r.user_id and p.jugador = j)), '{}'),
+              case when exists (select 1 from m_plantilla p where p.liga = dest and p.user_id = r.user_id and p.jugador = r.capitan) then r.capitan end)
       on conflict (liga, user_id) do nothing;
     nvuelve := nvuelve + 1;
   end loop;
-  -- 4) Quien llegó durante el Finals (sin equipo de antes): un sobre normal
+  -- 3) Quien no tiene equipo de antes (llegó durante el Finals): un sobre normal
   for l in select id from m_ligas loop
     for u in select m.user_id from m_miembros m where m.liga = l.id
-               and not exists (select 1 from m_respaldo rp where rp.guardado = g and rp.liga = l.id and rp.user_id = m.user_id) loop
+               and not exists (select 1 from m_plantilla p where p.liga = l.id and p.user_id = m.user_id) loop
       perform m_dar_sobre(l.id, u);
       update m_miembros set sobre_visto = false where liga = l.id and user_id = u;
       nnuevo := nnuevo + 1;
     end loop;
   end loop;
-  -- 5) Fuera las ligas que se han quedado vacías y mercado nuevo en las demás
+  -- 4) Fuera las ligas vacías y mercado nuevo en las demás
   delete from m_ligas lg where not exists (select 1 from m_miembros m where m.liga = lg.id);
   get diagnostics nborra = row_count;
   for l in select id from m_ligas loop perform m_nuevo_mercado(l.id); end loop;
   perform m_push((select array_agg(distinct user_id) from m_miembros), '🏆 Se acabó el Finals',
-    'Vuelves a tu liga de siempre con tu equipo de antes. ¡Empieza la nueva temporada!');
-  return 'Hecho: ' || nvuelve || ' equipos recuperados (' || nmov || ' mánagers vuelven a su liga), ' || nnuevo
-    || ' sobres nuevos para quien llegó en el Finals y ' || nborra || ' ligas vacías borradas.';
+    'Vuelves a tener tu equipo de antes, en tu liga. ¡Empieza la nueva temporada!');
+  return 'Hecho: ' || nvuelve || ' equipos recuperados, ' || nnuevo || ' sobres nuevos para quien llegó en el Finals y '
+    || nborra || ' ligas vacías borradas.';
 end $$;
 
 -- --- Permisos -------------------------------------------------------------------------------
