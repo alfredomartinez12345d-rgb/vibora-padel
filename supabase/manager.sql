@@ -1177,9 +1177,6 @@ begin
   if pl.jugador is null then raise exception 'Ese jugador no tiene dueño: búscalo en el mercado.'; end if;
   if pl.user_id = auth.uid() then raise exception 'Ese jugador ya es tuyo.'; end if;
   if pl.protegido > now() then raise exception 'Está protegido hasta el %.', to_char(pl.protegido at time zone 'Europe/Madrid', 'DD/MM HH24:MI'); end if;
-  if (select clausulazo from m_miembros where liga = p_liga and user_id = auth.uid()) = hoy then
-    raise exception 'Ya has hecho un clausulazo hoy.';
-  end if;
   if exists (select 1 from m_actividad where liga = p_liga and tipo = 'clausula' and jugador = p_jugador and otro = auth.uid()
              and cuando > now() - make_interval(days => m_cfg('venganza')::int) and cuando > coalesce(l.desde, '-infinity')) then
     raise exception 'Te lo quitaron hace poco: hasta dentro de 7 días no puedes recuperarlo.';
@@ -1754,6 +1751,20 @@ begin
             else 'Aún no ha arrancado el Finals: solo cambia la lista.' end;
 end $$;
 
+-- Copia de los equipos de la temporada, guardada al arrancar el Finals (por si se quieren recuperar luego)
+create table if not exists public.m_respaldo (
+  guardado    timestamptz not null default now(),
+  liga        uuid not null,
+  liga_nombre text,
+  user_id     uuid not null,
+  caja        numeric(8,1),
+  jugadores   jsonb,          -- [{jugador, precio, clausula}]
+  alineacion  int[],
+  capitan     int,
+  primary key (guardado, liga, user_id)
+);
+alter table public.m_respaldo enable row level security;
+
 -- Pasa TODAS las ligas al formato del Finals: las de más de 15 se dividen a sorteo en ligas de 15 como mucho
 -- (el creador se queda en la original, con el chat; las nuevas se llaman igual con «2», «3»…), se vacían los
 -- equipos, se reparte a cada mánager un sobre de 1 jugador del Finals y la clasificación empieza de cero.
@@ -1782,6 +1793,15 @@ begin
   end if;
 
   insert into m_config (clave, valor) values ('modo', 'finals') on conflict (clave) do update set valor = 'finals';
+  -- 0) Copia de los equipos de la temporada (antes de nada: al cambiar de liga se borran)
+  insert into m_respaldo (guardado, liga, liga_nombre, user_id, caja, jugadores, alineacion, capitan)
+    select ahora, m.liga, lg.nombre, m.user_id, m.caja,
+           (select coalesce(jsonb_agg(jsonb_build_object('jugador', p.jugador, 'precio', p.precio, 'clausula', p.clausula)), '[]')
+              from m_plantilla p where p.liga = m.liga and p.user_id = m.user_id),
+           a.jugadores, a.capitan
+      from m_miembros m join m_ligas lg on lg.id = m.liga
+      left join m_alineacion a on a.liga = m.liga and a.user_id = m.user_id
+    on conflict do nothing;
   -- 1) Dividir a sorteo las ligas grandes (reparto por turnos: tamaños iguales o casi)
   for l in select lg.*, (select count(*) from m_miembros m where m.liga = lg.id) as n from m_ligas lg order by lg.creada loop
     continue when l.n <= tope;
