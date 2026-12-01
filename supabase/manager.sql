@@ -18,6 +18,10 @@
 --   · Cuando empieza un torneo Premier se congelan las alineaciones (GitHub);
 --     al acabar se cobran 0,2 M por punto. Si empiezas en negativo, 0 puntos.
 --     Los Major puntúan doble.
+--   · MODO FINALS (select m_finals_arrancar(true)): todas las ligas pasan a ser mixtas, de 15 mánagers
+--     como máximo, con 1 chico + 1 chica de los 32 jugadores del Finals (sin revés ni drive). Sobre de
+--     1 jugador y caja que lo compensa (120 M entre los dos). Fichar a alguien del mismo sexo que uno
+--     tuyo (puja, cláusula u oferta) vende el tuyo a la liga por su valor y vuelve al mercado.
 --   · Lo que pongas en venta recibe cada día una oferta de la liga (valor ± 10 %).
 -- Los valores, el bloqueo y los puntos los escribe GitHub con la clave
 -- service_role; los usuarios solo actúan a través de las funciones m_*.
@@ -242,6 +246,11 @@ create index if not exists m_ofertas_liga on public.m_ofertas (liga, estado);
 -- Las ofertas de la propia liga (por lo que está en venta) no tienen «de»
 alter table public.m_ofertas alter column de drop not null;
 
+-- Modo Finals: formato de cada liga, desde cuándo cuenta su clasificación y quién juega el Finals
+alter table public.m_ligas add column if not exists formato text not null default 'normal';   -- 'normal' o 'finals'
+alter table public.m_ligas add column if not exists desde timestamptz;                       -- la clasificación cuenta los torneos desde aquí (null = todos)
+alter table public.m_jugadores add column if not exists finals boolean not null default false;  -- juega el Finals (lo pone GitHub o m_finals_jugadores)
+
 -- --- Reglas en un solo sitio ---------------------------------------------------
 create or replace function public.m_cfg(k text) returns numeric
 language sql immutable as $$
@@ -264,8 +273,25 @@ language sql immutable as $$
     when 'por_punto'  then 0.2      -- millones por punto al acabar cada torneo
     when 'top'        then 100      -- solo se fichan jugadores del top 100 de su ranking
     when 'oferta_h'   then 48       -- horas que dura una oferta entre amigos
+    when 'fin_patrimonio' then 120  -- Finals: valor del jugador del sobre + caja al entrar
+    when 'fin_plantilla'  then 2    -- Finals: 1 chico + 1 chica
+    when 'fin_miembros'   then 15   -- Finals: mánagers por liga (32 jugadores: 30 en equipos y 2 libres)
+    when 'fin_proteccion' then 2    -- Finals: días sin poder pagar su cláusula tras ficharlo (o tras el sobre)
+    when 'fin_margen_h'   then 24   -- Finals: los clausulazos cierran estas horas antes del bloqueo (margen para fichar otro)
   end
 $$;
+
+-- Modo del juego para las ligas nuevas ('normal' o 'finals') y formato de cada liga
+create or replace function public.m_modo() returns text
+language sql stable security definer set search_path = public as $$
+  select coalesce((select valor from m_config where clave = 'modo'), 'normal') $$;
+create or replace function public.m_fin(p_liga uuid) returns boolean
+language sql stable security definer set search_path = public as $$
+  select coalesce((select formato = 'finals' from m_ligas where id = p_liga), false) $$;
+-- La regla que toca según el formato de la liga (plantilla, miembros, proteccion)
+create or replace function public.m_tope(p_liga uuid, k text) returns numeric
+language sql stable security definer set search_path = public as $$
+  select case when m_fin(p_liga) and k in ('plantilla', 'miembros', 'proteccion') then m_cfg('fin_' || k) else m_cfg(k) end $$;
 
 -- --- Ayudantes -------------------------------------------------------------------
 create or replace function public.m_bloqueado() returns boolean
@@ -333,13 +359,15 @@ language sql stable security definer set search_path = public as $$ select coale
 create or replace function public.m_un(p_user uuid) returns text
 language sql stable security definer set search_path = public as $$ select coalesce((select nombre from perfiles where id = p_user), 'Alguien') $$;
 
--- Jugadores que se pueden fichar en una liga (libres, del género de la liga y con lado)
+-- Jugadores que se pueden fichar en una liga (libres, del género de la liga y con lado; en el Finals, los 32 que lo juegan)
 create or replace function public.m_libres(p_liga uuid) returns setof public.m_jugadores
 language sql stable security definer set search_path = public as $$
   select j.* from m_jugadores j, m_ligas l
-  where l.id = p_liga and j.lado is not null and (l.genero = 'X' or j.genero = l.genero)
-    -- solo el top 100 de cada ranking; en ligas de más de 16 mánagers entran todos para que haya jugadores para todos
-    and (coalesce(j.rank, 999) <= m_cfg('top') or (select count(*) from m_miembros m where m.liga = p_liga) > 16)
+  where l.id = p_liga
+    and case when l.formato = 'finals' then j.finals
+             else j.lado is not null and (l.genero = 'X' or j.genero = l.genero)
+               -- solo el top 100 de cada ranking; en ligas de más de 16 mánagers entran todos para que haya jugadores para todos
+               and (coalesce(j.rank, 999) <= m_cfg('top') or (select count(*) from m_miembros m where m.liga = p_liga) > 16) end
     and not exists (select 1 from m_plantilla p where p.liga = p_liga and p.jugador = j.id)
 $$;
 
@@ -350,20 +378,80 @@ returns int language sql volatile security definer set search_path = public as $
   where coalesce(rank, 999) between p_rmin and p_rmax
     and (p_genero is null or genero = p_genero) and (p_lado is null or lado = p_lado)
     and not (id = any(coalesce(p_excluir, '{}')))
-    and not (id = any(coalesce((select mercado from m_ligas where id = p_liga), '{}')))   -- los del mercado de hoy no salen en sobres
+    -- los del mercado de hoy no salen en sobres (en el Finals están todos los libres en el mercado: ahí sí)
+    and (m_fin(p_liga) or not (id = any(coalesce((select mercado from m_ligas where id = p_liga), '{}'))))
   order by -ln(greatest(random(), 1e-9)) /
            case when p_rmax <= 20 then case when rank <= 4 then 0.1 when rank <= 6 then 0.4 else 1 end else 1 end
   limit 1
 $$;
 
--- Nuevo mercado: 8 jugadores libres al azar
+-- Nuevo mercado: 8 jugadores libres al azar (en el Finals, todos los libres)
 create or replace function public.m_nuevo_mercado(p_liga uuid) returns void
 language sql security definer set search_path = public as $$
   update m_ligas set mercado = coalesce((
     select array_agg(id) from (select id from m_libres(p_liga)
-                               order by random() limit m_cfg('mercado')::int) x), '{}')
+                               order by random() limit case when m_fin(p_liga) then 100 else m_cfg('mercado')::int end) x), '{}')
   where id = p_liga
 $$;
+
+-- Finals: alineación = toda la plantilla (1 chico + 1 chica); la Pala de Oro se queda si sigue en el equipo
+create or replace function public.m_fin_alinear(p_liga uuid, p_user uuid) returns void
+language sql security definer set search_path = public as $$
+  insert into m_alineacion (liga, user_id, jugadores, capitan)
+    select p_liga, p_user, coalesce(array_agg(p.jugador order by j.genero desc), '{}'),
+           coalesce(max(a.capitan) filter (where p.jugador = a.capitan), (array_agg(p.jugador order by j.valor desc))[1])
+    from m_plantilla p join m_jugadores j on j.id = p.jugador
+    left join m_alineacion a on a.liga = p.liga and a.user_id = p.user_id
+    where p.liga = p_liga and p.user_id = p_user
+  on conflict (liga, user_id) do update set jugadores = excluded.jugadores, capitan = excluded.capitan
+$$;
+
+-- Finals: si el mánager ya tiene un jugador de ese sexo (que no sea p_excepto), se vende a la liga por su valor
+-- y vuelve a quedar libre (y al mercado de hoy). Devuelve el jugador soltado (o null).
+create or replace function public.m_fin_soltar(p_liga uuid, p_user uuid, p_genero char, p_excepto int) returns int
+language plpgsql security definer set search_path = public as $$
+declare x int; v numeric;
+begin
+  select p.jugador, j.valor into x, v from m_plantilla p join m_jugadores j on j.id = p.jugador
+    where p.liga = p_liga and p.user_id = p_user and j.genero = p_genero and p.jugador is distinct from p_excepto limit 1;
+  if x is null then return null; end if;
+  delete from m_plantilla where liga = p_liga and jugador = x;
+  delete from m_pujas where liga = p_liga and jugador = x;
+  update m_ofertas set estado = 'cancelada', resuelta = now() where liga = p_liga and jugador = x and estado = 'pendiente';
+  update m_miembros set caja = caja + v where liga = p_liga and user_id = p_user;
+  update m_ligas set mercado = array_append(array_remove(mercado, x), x) where id = p_liga;
+  perform m_log(p_liga, 'vende', p_user, null, x, v);
+  return x;
+end $$;
+
+-- Finals: valor del jugador de ese sexo que se vendería al fichar a otro (0 si no hay)
+create or replace function public.m_fin_valor_sale(p_liga uuid, p_user uuid, p_genero char, p_excepto int) returns numeric
+language sql stable security definer set search_path = public as $$
+  select coalesce((select j.valor from m_plantilla p join m_jugadores j on j.id = p.jugador
+    where p.liga = p_liga and p.user_id = p_user and j.genero = p_genero and p.jugador is distinct from p_excepto limit 1), 0) $$;
+
+-- Finals: sobre de 1 jugador del Finals. Se reparte el sexo que menos ha salido en la liga, para que el mercado
+-- quede equilibrado, y la caja compensa su valor: jugador + caja = 120 M para todos.
+create or replace function public.m_dar_sobre_fin(p_liga uuid, p_user uuid) returns int[]
+language plpgsql security definer set search_path = public as $$
+declare g char; nm int; nf int; x int; v numeric;
+begin
+  select count(*) filter (where j.genero = 'M'), count(*) filter (where j.genero = 'F') into nm, nf
+    from m_miembros m join m_jugadores j on j.id = m.sobre[1] where m.liga = p_liga and cardinality(m.sobre) = 1 and m.user_id <> p_user;
+  g := case when nm > nf then 'F' when nf > nm then 'M' when random() < 0.5 then 'M' else 'F' end;
+  x := m_escoger(p_liga, 1, 99999, g, null, null);
+  if x is null then x := m_escoger(p_liga, 1, 99999, case g when 'M' then 'F' else 'M' end, null, null); end if;
+  if x is null then raise exception 'Esta liga ya no tiene jugadores del Finals libres para repartir más sobres.'; end if;
+  select valor into v from m_jugadores where id = x;
+  delete from m_plantilla where liga = p_liga and user_id = p_user;
+  insert into m_plantilla (liga, jugador, user_id, precio, clausula, protegido)
+    values (p_liga, x, p_user, v, round(v * m_cfg('clausula'), 1), now() + make_interval(days => m_tope(p_liga, 'proteccion')::int));
+  update m_miembros set caja = m_cfg('fin_patrimonio') - v, sobre = array[x], sobre_visto = false where liga = p_liga and user_id = p_user;
+  update m_ligas set mercado = array_remove(mercado, x) where id = p_liga;
+  delete from m_alineacion where liga = p_liga and user_id = p_user;
+  perform m_fin_alinear(p_liga, p_user);
+  return array[x];
+end $$;
 
 create or replace function public.m_quitar_uno(a char[], x char) returns char[]
 language plpgsql immutable as $$
@@ -383,6 +471,7 @@ declare
   lados char[]; generos char[]; elegidos int[]; v numeric; mejor int[]; mejor_d numeric := 1e9; d numeric; intento int;
   vmin numeric := m_cfg('sobre_min'); vmax numeric := m_cfg('sobre_max');
 begin
+  if m_fin(p_liga) then return m_dar_sobre_fin(p_liga, p_user); end if;
   select genero into g from m_ligas where id = p_liga;
   -- Se prueban varios sobres hasta que su valor quede entre 45 y 60 M (si no, el más cercano)
   for intento in 1..40 loop
@@ -433,6 +522,7 @@ create or replace function public.m_procesar(p_liga uuid) returns void
 language plpgsql security definer set search_path = public as $$
 declare
   l m_ligas; b record; hechos int[] := '{}'; cnt int; v numeric; cred numeric; vend record; val numeric; ganadas text[] := '{}'; r record;
+  fin boolean := m_fin(p_liga); bg char; sale numeric := 0; genes text[] := '{}';
 begin
   select * into l from m_ligas where id = p_liga for update;
   if l.id is null or now() < l.cierre then return; end if;
@@ -449,22 +539,35 @@ begin
     else
       continue when not (b.jugador = any(l.mercado));
     end if;
-    select count(*) into cnt from m_plantilla where liga = p_liga and user_id = b.user_id;
-    continue when cnt >= m_cfg('plantilla');
+    if fin then
+      -- Finals: si ya tiene uno de ese sexo, se vende al ganar; y solo un fichaje por sexo cada día
+      select genero into bg from m_jugadores where id = b.jugador;
+      continue when (b.user_id::text || ':' || bg) = any(genes);
+      sale := m_fin_valor_sale(p_liga, b.user_id, bg, b.jugador);
+    else
+      select count(*) into cnt from m_plantilla where liga = p_liga and user_id = b.user_id;
+      continue when cnt >= m_cfg('plantilla');
+    end if;
     select caja into v from m_miembros where liga = p_liga and user_id = b.user_id;
-    cred := v + m_cfg('credito') * m_valor_plantilla(p_liga, b.user_id);
+    cred := v + sale + m_cfg('credito') * m_valor_plantilla(p_liga, b.user_id);
     continue when b.cantidad > cred;
     if vend.jugador is not null then
       update m_miembros set caja = caja + b.cantidad where liga = p_liga and user_id = vend.user_id;
       perform m_quitar_de_alineacion(p_liga, vend.user_id, b.jugador);
       delete from m_plantilla where liga = p_liga and jugador = b.jugador;
+      if fin then perform m_fin_alinear(p_liga, vend.user_id); end if;
       perform m_log(p_liga, 'vende', vend.user_id, b.user_id, b.jugador, b.cantidad);
       perform m_push(array[vend.user_id], '🏷️ Vendido', m_jn(b.jugador) || ' se va con ' || m_un(b.user_id) || ' por ' || m_fmt(b.cantidad) || ' en «' || l.nombre || '».');
     end if;
     insert into m_plantilla (liga, jugador, user_id, precio, clausula, protegido)
       values (p_liga, b.jugador, b.user_id, b.cantidad,
-              round(greatest(b.cantidad, b.valor) * m_cfg('clausula'), 1), now() + make_interval(days => m_cfg('proteccion')::int));
+              round(greatest(b.cantidad, b.valor) * m_cfg('clausula'), 1), now() + make_interval(days => m_tope(p_liga, 'proteccion')::int));
     update m_miembros set caja = caja - b.cantidad where liga = p_liga and user_id = b.user_id;
+    if fin then
+      perform m_fin_soltar(p_liga, b.user_id, bg, b.jugador);
+      perform m_fin_alinear(p_liga, b.user_id);
+      genes := genes || (b.user_id::text || ':' || bg);
+    end if;
     perform m_log(p_liga, 'ficha', b.user_id, vend.user_id, b.jugador, b.cantidad);
     perform m_push(array[b.user_id], '💰 ¡Puja ganada!', m_jn(b.jugador) || ' es tuyo por ' || m_fmt(b.cantidad) || ' en «' || l.nombre || '».');
     hechos := hechos || b.jugador;
@@ -519,9 +622,11 @@ begin
             from generate_series(1, 6));
     exit when not exists (select 1 from m_ligas where codigo = cod);
   end loop;
-  insert into m_ligas (nombre, codigo, genero, clausulas, hora, cierre, creador)
-    values (upper(trim(p_nombre)), cod, p_genero, coalesce(p_clausulas, true),
-            (ahora at time zone 'Europe/Madrid')::time, ahora + interval '1 day', auth.uid())
+  -- en modo Finals todas las ligas nuevas son del Finals (mixtas, 1 chico + 1 chica)
+  insert into m_ligas (nombre, codigo, genero, clausulas, hora, cierre, creador, formato, desde)
+    values (upper(trim(p_nombre)), cod, case when m_modo() = 'finals' then 'X' else p_genero end, coalesce(p_clausulas, true),
+            (ahora at time zone 'Europe/Madrid')::time, ahora + interval '1 day', auth.uid(),
+            m_modo(), case when m_modo() = 'finals' then now() end)
     returning id into id_;
   insert into m_miembros (liga, user_id, caja) values (id_, auth.uid(), 0);
   perform m_dar_sobre(id_, auth.uid());
@@ -530,10 +635,11 @@ begin
   return id_;
 end $$;
 
+drop function if exists public.m_ver_liga(text);
 create or replace function public.m_ver_liga(p_codigo text)
-returns table (nombre text, genero char, clausulas boolean, miembros bigint, lleno boolean)
+returns table (nombre text, genero char, clausulas boolean, miembros bigint, lleno boolean, tope int, formato text)
 language sql stable security definer set search_path = public as $$
-  select l.nombre, l.genero, l.clausulas, count(m.user_id), count(m.user_id) >= m_cfg('miembros')
+  select l.nombre, l.genero, l.clausulas, count(m.user_id), count(m.user_id) >= m_tope(l.id, 'miembros'), m_tope(l.id, 'miembros')::int, l.formato
   from m_ligas l left join m_miembros m on m.liga = l.id
   where l.codigo = upper(trim(p_codigo)) group by l.id
 $$;
@@ -548,8 +654,8 @@ begin
   select * into l from m_ligas where codigo = upper(trim(p_codigo)) for update;
   if l.id is null then raise exception 'No hay ninguna liga con ese código.'; end if;
   if exists (select 1 from m_miembros where liga = l.id and user_id = auth.uid()) then return l.id; end if;
-  if (select count(*) from m_miembros where liga = l.id) >= m_cfg('miembros') then
-    raise exception 'Esta liga ya está llena (% mánagers).', m_cfg('miembros');
+  if (select count(*) from m_miembros where liga = l.id) >= m_tope(l.id, 'miembros') then
+    raise exception 'Esta liga ya está llena (% mánagers).', m_tope(l.id, 'miembros');
   end if;
   insert into m_miembros (liga, user_id, caja) values (l.id, auth.uid(), 0);
   perform m_dar_sobre(l.id, auth.uid());
@@ -570,7 +676,7 @@ begin
   if id_ is not null then return id_; end if;
   perform pg_advisory_xact_lock(hashtext('vibora-liga-publica'));   -- que dos a la vez no creen dos ligas
   select l.id into id_ from m_ligas l
-    where l.publica and (select count(*) from m_miembros m where m.liga = l.id) < m_cfg('miembros')
+    where l.publica and (select count(*) from m_miembros m where m.liga = l.id) < m_tope(l.id, 'miembros')
     order by l.creada limit 1;
   if id_ is null then
     select count(*) + 1 into n from m_ligas where publica;
@@ -579,8 +685,9 @@ begin
               from generate_series(1, 6));
       exit when not exists (select 1 from m_ligas where codigo = cod);
     end loop;
-    insert into m_ligas (nombre, codigo, genero, clausulas, hora, cierre, creador, publica)
-      values ('LIGA VÍBORA ' || n, cod, 'X', true, (ahora at time zone 'Europe/Madrid')::time, ahora + interval '1 day', null, true)
+    insert into m_ligas (nombre, codigo, genero, clausulas, hora, cierre, creador, publica, formato, desde)
+      values ('LIGA VÍBORA ' || n, cod, 'X', true, (ahora at time zone 'Europe/Madrid')::time, ahora + interval '1 day', null, true,
+              m_modo(), case when m_modo() = 'finals' then now() end)
       returning id into id_;
     perform m_nuevo_mercado(id_);
   end if;
@@ -597,6 +704,7 @@ begin
   delete from m_pujas where liga = p_liga and user_id = auth.uid();
   delete from m_miembros where liga = p_liga and user_id = auth.uid();
   if not exists (select 1 from m_miembros where liga = p_liga) then delete from m_ligas where id = p_liga; return; end if;
+  if m_fin(p_liga) then perform m_nuevo_mercado(p_liga); end if;   -- Finals: sus jugadores vuelven al mercado al momento
   update m_ligas set creador = (select user_id from m_miembros where liga = p_liga order by unido limit 1)
     where id = p_liga and creador = auth.uid() and not publica;
   perform m_log(p_liga, 'sale', auth.uid(), null, null, null);
@@ -639,6 +747,7 @@ begin
   perform m_push(array[p_user], '🚪 Fuera de la liga', 'Ya no estás en «' || (select nombre from m_ligas where id = p_liga) || '».');
   delete from m_pujas where liga = p_liga and user_id = p_user;
   delete from m_miembros where liga = p_liga and user_id = p_user;
+  if m_fin(p_liga) then perform m_nuevo_mercado(p_liga); end if;   -- Finals: sus jugadores vuelven al mercado al momento
 end $$;
 
 -- Seguir (o dejar de seguir) a un jugador en una liga
@@ -821,14 +930,15 @@ $$;
 
 drop function if exists public.m_mis_ligas();
 create or replace function public.m_mis_ligas()
-returns table (id uuid, nombre text, genero char, clausulas boolean, miembros bigint, puesto bigint, total numeric, sobre_visto boolean, publica boolean)
+returns table (id uuid, nombre text, genero char, clausulas boolean, miembros bigint, puesto bigint, total numeric, sobre_visto boolean, publica boolean, formato text, tope int)
 language sql stable security definer set search_path = public as $$
   with mias as (select liga, sobre_visto from m_miembros where user_id = auth.uid()),
   tot as (
-    select m.liga, m.user_id, coalesce((select sum(m_pts_foto(f)) from m_fotos f where f.liga = m.liga and f.user_id = m.user_id), 0) as total
+    select m.liga, m.user_id, coalesce((select sum(m_pts_foto(f)) from m_fotos f join m_torneos t on t.id = f.torneo join m_ligas lg on lg.id = f.liga
+                                        where f.liga = m.liga and f.user_id = m.user_id and (lg.desde is null or t.inicio >= lg.desde)), 0) as total
     from m_miembros m where m.liga in (select liga from mias)),
   pos as (select liga, user_id, total, rank() over (partition by liga order by total desc) as puesto, count(*) over (partition by liga) as n from tot)
-  select l.id, l.nombre, l.genero, l.clausulas, p.n, p.puesto, p.total, mi.sobre_visto, l.publica
+  select l.id, l.nombre, l.genero, l.clausulas, p.n, p.puesto, p.total, mi.sobre_visto, l.publica, l.formato, m_tope(l.id, 'miembros')::int
   from mias mi join m_ligas l on l.id = mi.liga join pos p on p.liga = l.id and p.user_id = auth.uid()
   order by l.creada
 $$;
@@ -836,14 +946,16 @@ $$;
 -- Todo lo que necesita la app para pintar una liga
 create or replace function public.m_liga(p_liga uuid) returns jsonb
 language plpgsql security definer set search_path = public as $$
-declare yo uuid := auth.uid(); bloq boolean := m_bloqueado(); r jsonb;
+declare yo uuid := auth.uid(); bloq boolean := m_bloqueado(); r jsonb; desde_ timestamptz;
 begin
   perform m_soy(p_liga);
+  select desde into desde_ from m_ligas where id = p_liga;
   update m_miembros set visto = now() where liga = p_liga and user_id = yo and (visto is null or visto < now() - interval '1 hour');
   perform m_procesar(p_liga);
   select jsonb_build_object(
     'liga', (select jsonb_build_object('id', l.id, 'nombre', l.nombre, 'codigo', l.codigo, 'genero', l.genero,
-              'clausulas', l.clausulas, 'cierre', l.cierre, 'mercado', l.mercado, 'creador', l.creador, 'publica', l.publica) from m_ligas l where l.id = p_liga),
+              'clausulas', l.clausulas, 'cierre', l.cierre, 'mercado', l.mercado, 'creador', l.creador, 'publica', l.publica,
+              'formato', l.formato, 'tope', m_tope(l.id, 'miembros'), 'patrimonio', m_cfg('fin_patrimonio')) from m_ligas l where l.id = p_liga),
     'ofertas', (select coalesce(jsonb_agg(jsonb_build_object('id', o.id, 'de', o.de, 'para', o.para,
                  'de_nombre', (select nombre from perfiles where id = o.de), 'para_nombre', (select nombre from perfiles where id = o.para), 'jugador', o.jugador, 'cantidad', o.cantidad,
                  'estado', case when o.estado = 'pendiente' and o.creada < now() - make_interval(hours => m_cfg('oferta_h')::int) then 'caducada' else o.estado end,
@@ -870,11 +982,13 @@ begin
     -- cuántas pujas tiene cada jugador (de todos los mánagers); las cantidades siguen siendo secretas
     'npujas', (select coalesce(jsonb_object_agg(jugador, n), '{}') from (select jugador, count(*) n from m_pujas where liga = p_liga group by jugador) x),
     'fotos', (select coalesce(jsonb_agg(jsonb_build_object('user', f.user_id, 'torneo', f.torneo, 'jugadores', f.jugadores,
-                 'capitan', f.capitan, 'negativo', f.negativo, 'puntos', m_pts_foto(f))), '[]') from m_fotos f where f.liga = p_liga),
+                 'capitan', f.capitan, 'negativo', f.negativo, 'puntos', m_pts_foto(f))), '[]') from m_fotos f
+                 where f.liga = p_liga and f.torneo in (select t.id from m_torneos t where desde_ is null or t.inicio >= desde_)),
     'torneos', (select coalesce(jsonb_agg(jsonb_build_object('id', t.id, 'nombre', t.nombre, 'inicio', t.inicio) order by t.inicio), '[]')
-                from m_torneos t where exists (select 1 from m_fotos f where f.liga = p_liga and f.torneo = t.id)),
+                from m_torneos t where exists (select 1 from m_fotos f where f.liga = p_liga and f.torneo = t.id) and (desde_ is null or t.inicio >= desde_)),
     'venganza', (select coalesce(jsonb_agg(distinct a.jugador), '[]') from m_actividad a
-                 where a.liga = p_liga and a.tipo = 'clausula' and a.otro = yo and a.cuando > now() - make_interval(days => m_cfg('venganza')::int)),
+                 where a.liga = p_liga and a.tipo = 'clausula' and a.otro = yo and a.cuando > now() - make_interval(days => m_cfg('venganza')::int)
+                   and a.cuando > coalesce(desde_, '-infinity')),
     'actividad', (select coalesce(jsonb_agg(x order by x.cuando desc), '[]') from (
                    select a.cuando, a.tipo, a.jugador, a.cantidad, q.nombre as quien, o.nombre as otro, a.quien as quien_id, a.otro as otro_id
                    from m_actividad a left join perfiles q on q.id = a.quien left join perfiles o on o.id = a.otro
@@ -897,6 +1011,15 @@ begin
   if m_bloqueado() and not exists (select 1 from m_excepciones where user_id = auth.uid() and hasta > now())
      and not exists (select 1 from m_excepciones_liga where liga = p_liga and hasta > now()) then
     raise exception 'Se está jugando un torneo: las alineaciones están bloqueadas.';
+  end if;
+  -- Finals: juegan siempre los dos; solo se elige la Pala de Oro
+  if m_fin(p_liga) then
+    if p_capitan is null or not exists (select 1 from m_plantilla where liga = p_liga and user_id = auth.uid() and jugador = p_capitan) then
+      raise exception 'Elige tu Pala de Oro entre tus jugadores.';
+    end if;
+    perform m_fin_alinear(p_liga, auth.uid());
+    update m_alineacion set capitan = p_capitan where liga = p_liga and user_id = auth.uid();
+    return;
   end if;
   select genero into g from m_ligas where id = p_liga;
   n := coalesce(array_length(p_jugadores, 1), 0);
@@ -932,11 +1055,13 @@ begin
     raise exception 'Ese jugador no está hoy en el mercado.';
   end if;
   select count(*) into cnt from m_plantilla where liga = p_liga and user_id = auth.uid();
-  if cnt >= m_cfg('plantilla') then raise exception 'Tienes la plantilla llena: vende antes a alguien para tener un hueco.'; end if;
+  -- en el Finals no hace falta hueco: si la ganas, el tuyo del mismo sexo se vende a la liga
+  if not m_fin(p_liga) and cnt >= m_cfg('plantilla') then raise exception 'Tienes la plantilla llena: vende antes a alguien para tener un hueco.'; end if;
   p_cantidad := round(p_cantidad, 1);
   if p_cantidad < v then raise exception 'La puja mínima es %', to_char(v, 'FM990.0') || ' M.'; end if;
   select caja into caja_ from m_miembros where liga = p_liga and user_id = auth.uid();
-  tope := caja_ + m_cfg('credito') * m_valor_plantilla(p_liga, auth.uid());
+  tope := caja_ + m_cfg('credito') * m_valor_plantilla(p_liga, auth.uid())
+          + case when m_fin(p_liga) then m_fin_valor_sale(p_liga, auth.uid(), (select genero from m_jugadores where id = p_jugador), p_jugador) else 0 end;
   if p_cantidad > tope then raise exception 'Como mucho puedes pujar %', to_char(tope, 'FM990.0') || ' M.'; end if;
   insert into m_pujas (liga, user_id, jugador, cantidad) values (p_liga, auth.uid(), p_jugador, p_cantidad)
     on conflict (liga, user_id, jugador) do update set cantidad = excluded.cantidad, creada = now();
@@ -961,6 +1086,10 @@ begin
   perform m_quitar_de_alineacion(p_liga, auth.uid(), p_jugador);
   delete from m_plantilla where liga = p_liga and jugador = p_jugador;
   update m_miembros set caja = caja + v where liga = p_liga and user_id = auth.uid();
+  if m_fin(p_liga) then   -- Finals: vuelve al mercado de hoy
+    update m_ligas set mercado = array_append(array_remove(mercado, p_jugador), p_jugador) where id = p_liga;
+    perform m_fin_alinear(p_liga, auth.uid());
+  end if;
   perform m_log(p_liga, 'vende', auth.uid(), null, p_jugador, v);
   return v;
 end $$;
@@ -986,11 +1115,16 @@ end $$;
 create or replace function public.m_pagar_clausula(p_liga uuid, p_jugador int) returns numeric
 language plpgsql security definer set search_path = public as $$
 declare l m_ligas; pl m_plantilla; caja_ numeric; cnt int; hoy date := (now() at time zone 'Europe/Madrid')::date; v numeric;
+  fin boolean := m_fin(p_liga); gj char := (select genero from m_jugadores where id = p_jugador);
 begin
   perform m_soy(p_liga);
   select * into l from m_ligas where id = p_liga;
   if not l.clausulas then raise exception 'Esta liga no tiene clausulazos.'; end if;
   if m_bloqueado() then raise exception 'Durante el torneo no se pueden pagar cláusulas.'; end if;
+  -- Finals: nada de clausulazos a última hora; el que se queda sin jugador tiene al menos un cierre de mercado para fichar otro
+  if fin and now() >= (select proximo_bloqueo from m_estado where id = 1) - make_interval(hours => m_cfg('fin_margen_h')::int) then
+    raise exception 'Los clausulazos cerraron % h antes del torneo, para que nadie se quede sin margen para fichar.', m_cfg('fin_margen_h')::int;
+  end if;
   select * into pl from m_plantilla where liga = p_liga and jugador = p_jugador for update;
   if pl.jugador is null then raise exception 'Ese jugador no tiene dueño: búscalo en el mercado.'; end if;
   if pl.user_id = auth.uid() then raise exception 'Ese jugador ya es tuyo.'; end if;
@@ -999,12 +1133,14 @@ begin
     raise exception 'Ya has hecho un clausulazo hoy.';
   end if;
   if exists (select 1 from m_actividad where liga = p_liga and tipo = 'clausula' and jugador = p_jugador and otro = auth.uid()
-             and cuando > now() - make_interval(days => m_cfg('venganza')::int)) then
+             and cuando > now() - make_interval(days => m_cfg('venganza')::int) and cuando > coalesce(l.desde, '-infinity')) then
     raise exception 'Te lo quitaron hace poco: hasta dentro de 7 días no puedes recuperarlo.';
   end if;
   select count(*) into cnt from m_plantilla where liga = p_liga and user_id = auth.uid();
-  if cnt >= m_cfg('plantilla') then raise exception 'Tienes la plantilla llena: vende antes a alguien.'; end if;
+  if not fin and cnt >= m_cfg('plantilla') then raise exception 'Tienes la plantilla llena: vende antes a alguien.'; end if;
   select caja into caja_ from m_miembros where liga = p_liga and user_id = auth.uid();
+  -- Finals: cuenta lo que te da la liga por el tuyo del mismo sexo, que se vende al momento
+  if fin then caja_ := caja_ + m_fin_valor_sale(p_liga, auth.uid(), gj, p_jugador); end if;
   if caja_ < pl.clausula then raise exception 'Te faltan %', to_char(pl.clausula - caja_, 'FM990.0') || ' M.'; end if;
   select valor into v from m_jugadores where id = p_jugador;
   update m_miembros set caja = caja + pl.clausula where liga = p_liga and user_id = pl.user_id;
@@ -1012,9 +1148,14 @@ begin
   perform m_quitar_de_alineacion(p_liga, pl.user_id, p_jugador);
   update m_plantilla set user_id = auth.uid(), precio = pl.clausula, venta = null, desde = now(),
          clausula = round(greatest(pl.clausula, v) * m_cfg('clausula'), 1),
-         protegido = now() + make_interval(days => m_cfg('proteccion')::int)
+         protegido = now() + make_interval(days => m_tope(p_liga, 'proteccion')::int)
     where liga = p_liga and jugador = p_jugador;
   delete from m_pujas where liga = p_liga and jugador = p_jugador;
+  if fin then
+    perform m_fin_soltar(p_liga, auth.uid(), gj, p_jugador);
+    perform m_fin_alinear(p_liga, auth.uid());
+    perform m_fin_alinear(p_liga, pl.user_id);
+  end if;
   perform m_log(p_liga, 'clausula', auth.uid(), pl.user_id, p_jugador, pl.clausula);
   perform m_push(array[pl.user_id], '💥 ¡Clausulazo!', m_un(auth.uid()) || ' ha pagado la cláusula de ' || m_jn(p_jugador) || ': recibes ' || m_fmt(pl.clausula) || '.');
   return pl.clausula;
@@ -1067,9 +1208,10 @@ end $$;
 
 create or replace function public.m_responder_oferta(p_oferta bigint, p_aceptar boolean) returns void
 language plpgsql security definer set search_path = public as $$
-declare o m_ofertas; cnt int; caja_ numeric; v numeric;
+declare o m_ofertas; cnt int; caja_ numeric; v numeric; fin boolean; gj char;
 begin
   select * into o from m_ofertas where id = p_oferta for update;
+  fin := m_fin(o.liga); gj := (select genero from m_jugadores where id = o.jugador);
   if o.id is null or o.para is distinct from auth.uid() then raise exception 'Esa oferta no es para ti.'; end if;
   if o.estado <> 'pendiente' then raise exception 'Esa oferta ya no está pendiente.'; end if;
   if o.creada < now() - make_interval(hours => m_cfg('oferta_h')::int) then raise exception 'Esa oferta ha caducado.'; end if;
@@ -1084,6 +1226,10 @@ begin
     update m_ofertas set estado = 'aceptada', resuelta = now() where id = o.id;
     update m_ofertas set estado = 'cancelada', resuelta = now() where liga = o.liga and jugador = o.jugador and estado = 'pendiente';
     delete from m_pujas where liga = o.liga and jugador = o.jugador;
+    if fin then   -- Finals: vuelve al mercado de hoy
+      update m_ligas set mercado = array_append(array_remove(mercado, o.jugador), o.jugador) where id = o.liga;
+      perform m_fin_alinear(o.liga, auth.uid());
+    end if;
     perform m_log(o.liga, 'vende', auth.uid(), null, o.jugador, o.cantidad);
     return;
   end if;
@@ -1098,8 +1244,9 @@ begin
   end if;
   if not exists (select 1 from m_miembros where liga = o.liga and user_id = o.de) then raise exception 'Ese mánager ya no está en la liga.'; end if;
   select count(*) into cnt from m_plantilla where liga = o.liga and user_id = o.de;
-  if cnt >= m_cfg('plantilla') then raise exception 'Quien te hace la oferta tiene la plantilla llena.'; end if;
+  if not fin and cnt >= m_cfg('plantilla') then raise exception 'Quien te hace la oferta tiene la plantilla llena.'; end if;
   select caja into caja_ from m_miembros where liga = o.liga and user_id = o.de;
+  if fin then caja_ := caja_ + m_fin_valor_sale(o.liga, o.de, gj, o.jugador); end if;
   if caja_ < o.cantidad then raise exception 'Quien te hace la oferta ya no tiene ese dinero.'; end if;
   select valor into v from m_jugadores where id = o.jugador;
   update m_miembros set caja = caja + o.cantidad where liga = o.liga and user_id = auth.uid();
@@ -1107,8 +1254,13 @@ begin
   perform m_quitar_de_alineacion(o.liga, auth.uid(), o.jugador);
   update m_plantilla set user_id = o.de, precio = o.cantidad, venta = null, desde = now(),
          clausula = round(greatest(o.cantidad, v) * m_cfg('clausula'), 1),
-         protegido = now() + make_interval(days => m_cfg('proteccion')::int)
+         protegido = now() + make_interval(days => m_tope(o.liga, 'proteccion')::int)
     where liga = o.liga and jugador = o.jugador;
+  if fin then
+    perform m_fin_soltar(o.liga, o.de, gj, o.jugador);
+    perform m_fin_alinear(o.liga, o.de);
+    perform m_fin_alinear(o.liga, auth.uid());
+  end if;
   update m_ofertas set estado = 'aceptada', resuelta = now() where id = o.id;
   update m_ofertas set estado = 'cancelada', resuelta = now() where liga = o.liga and jugador = o.jugador and estado = 'pendiente';
   delete from m_pujas where liga = o.liga and jugador = o.jugador;
@@ -1130,8 +1282,8 @@ declare r record; nuevo int; n int := 0;
 begin
   for r in select p.liga, p.user_id, p.jugador, j.genero, j.lado from m_plantilla p join m_jugadores j on j.id = p.jugador
            where coalesce(j.rank, 999) > m_cfg('top')
-             -- en ligas de más de 16 mánagers se permiten jugadores fuera del top 100: no se tocan
-             and (select count(*) from m_miembros m where m.liga = p.liga) <= 16 loop
+             -- en ligas de más de 16 mánagers se permiten jugadores fuera del top 100: no se tocan (ni en las del Finals)
+             and (select count(*) from m_miembros m where m.liga = p.liga) <= 16 and not m_fin(p.liga) loop
     nuevo := m_escoger(r.liga, 41, 100, r.genero, r.lado, null);
     if nuevo is null then nuevo := m_escoger(r.liga, 1, 100, r.genero, r.lado, null); end if;
     continue when nuevo is null;
@@ -1415,7 +1567,8 @@ begin
     update m_estado set aviso_bloqueo = e.proximo where id = 1;
     for r in select m.user_id,
                     bool_or(coalesce((select count(*) from unnest(a.jugadores) x
-                                      where exists (select 1 from m_plantilla p where p.liga = m.liga and p.user_id = m.user_id and p.jugador = x)), 0) < 4) as incompleta,
+                                      where exists (select 1 from m_plantilla p where p.liga = m.liga and p.user_id = m.user_id and p.jugador = x)), 0)
+                            < case when m_fin(m.liga) then 2 else 4 end) as incompleta,
                     bool_or(m.caja < 0) as negativo
              from m_miembros m left join m_alineacion a on a.liga = m.liga and a.user_id = m.user_id group by m.user_id loop
       perform m_push(array[r.user_id], '⏳ En unas horas empieza el ' || e.proximo_nombre,
@@ -1424,6 +1577,215 @@ begin
              else 'Revisa tu alineación y tu Pala de Oro antes de que se bloquee.' end);
     end loop;
   end if;
+end $$;
+
+-- --- Modo Finals (se lanza a mano desde el SQL Editor) ---------------------------------------
+create or replace function public.m_sinac(x text) returns text
+language sql immutable as $$ select btrim(translate(lower(coalesce(x, '')), 'áéíóúüñàèìòùç', 'aeiouunaeiouc')) $$;
+
+-- Marca a los jugadores del Finals por su nombre (separados por comas). GitHub los marca solo cuando
+-- Padel API publica los inscritos; esto sirve si hay que hacerlo antes o corregir a alguien.
+-- Uso: select m_finals_jugadores('Coello, Tapia, Galán, Chingotto, …');
+create or replace function public.m_finals_jugadores(p_nombres text) returns text
+language plpgsql security definer set search_path = public as $$
+declare nom text; ids int[] := '{}'; n int; x int; malos text[] := '{}'; nm int; nf int;
+begin
+  foreach nom in array regexp_split_to_array(coalesce(p_nombres, ''), '\s*[,;\n]\s*') loop
+    nom := btrim(nom);
+    continue when nom = '';
+    if nom ~ '^\d+$' then
+      select count(*), min(id) into n, x from m_jugadores where id = nom::int;
+    else
+      -- nombre exacto (completo o corto); si no, que lo contenga. Entre varios, el único del top 100.
+      select count(*), min(id) into n, x from m_jugadores where m_sinac(nombre) = m_sinac(nom) or m_sinac(corto) = m_sinac(nom);
+      if n <> 1 then select count(*), min(id) into n, x from m_jugadores where m_sinac(nombre) like '%' || m_sinac(nom) || '%'; end if;
+      if n > 1 then
+        select count(*), min(id) into n, x from m_jugadores
+          where (m_sinac(nombre) like '%' || m_sinac(nom) || '%' or m_sinac(corto) = m_sinac(nom)) and coalesce(rank, 999) <= 100;
+      end if;
+    end if;
+    if n = 1 then ids := ids || x;
+    else malos := malos || (nom || case when n = 0 then ' (no está)' else ' (hay ' || n || ')' end); end if;
+  end loop;
+  if cardinality(malos) > 0 then
+    raise exception 'No sé quién es: %. Escribe el nombre completo, como sale en la app.', array_to_string(malos, ', ');
+  end if;
+  update m_jugadores set finals = (id = any(ids));
+  select count(*) filter (where genero = 'M'), count(*) filter (where genero = 'F') into nm, nf from m_jugadores where finals;
+  return nm || ' chicos y ' || nf || ' chicas en el Finals: '
+    || (select string_agg(coalesce(corto, nombre), ', ' order by genero, valor desc) from m_jugadores where finals);
+end $$;
+
+-- Marca solos a los 16 primeros del ranking de cada sexo (el ranking que trae Padel API cada noche).
+-- Primero enseña la lista (p_hacer = false) para compararla con la oficial; con p_hacer = true los marca.
+-- Uso: select m_finals_ranking(false);   y luego   select m_finals_ranking(true);
+create or replace function public.m_finals_ranking(p_hacer boolean) returns text
+language plpgsql security definer set search_path = public as $$
+declare n int := 16; ids int[]; txt text;
+begin
+  select array_agg(id) into ids from (
+    select id, row_number() over (partition by genero order by rank, valor desc, id) as k
+      from m_jugadores where rank is not null and genero in ('M', 'F')) z where k <= n;
+  select string_agg(g || ': ' || l, E'\n') into txt from (
+    select case genero when 'M' then 'Chicos' else 'Chicas' end g,
+           string_agg(rank || '. ' || nombre, ', ' order by rank, valor desc, id) l
+      from m_jugadores where id = any(ids) group by genero order by genero desc) z;
+  if not p_hacer then
+    return 'Se marcarían estos (los ' || n || ' primeros de cada ranking). Si cuadra con la lista oficial, '
+      || 'repite con true:' || E'\n' || coalesce(txt, '(no hay ranking)');
+  end if;
+  if m_modo() = 'finals' then
+    raise exception 'El Finals ya ha arrancado: para cambiar a alguien usa select m_finals_cambiar(''Sale'', ''Entra'');';
+  end if;
+  update m_jugadores set finals = (id = any(ids));
+  return 'Marcados para el Finals:' || E'\n' || txt;
+end $$;
+
+-- Un jugador por su nombre (como en m_finals_jugadores); si no lo encuentra o hay varios, avisa.
+create or replace function public.m_fin_uno(p_nom text) returns int
+language plpgsql security definer set search_path = public as $$
+declare n int; x int; nom text := btrim(coalesce(p_nom, ''));
+begin
+  if nom ~ '^\d+$' then select count(*), min(id) into n, x from m_jugadores where id = nom::int;
+  else
+    select count(*), min(id) into n, x from m_jugadores where m_sinac(nombre) = m_sinac(nom) or m_sinac(corto) = m_sinac(nom);
+    if n <> 1 then select count(*), min(id) into n, x from m_jugadores where m_sinac(nombre) like '%' || m_sinac(nom) || '%'; end if;
+    if n > 1 then
+      select count(*), min(id) into n, x from m_jugadores
+        where (m_sinac(nombre) like '%' || m_sinac(nom) || '%' or m_sinac(corto) = m_sinac(nom)) and coalesce(rank, 999) <= 100;
+    end if;
+  end if;
+  if n <> 1 then raise exception 'No sé quién es «%»%. Escribe el nombre completo, como sale en la app.', nom, case when n = 0 then '' else ' (hay ' || n || ')' end; end if;
+  return x;
+end $$;
+
+-- Un jugador del Finals se baja y entra su suplente (p. ej. select m_finals_cambiar('Galán', 'Leal');).
+-- En todas las ligas del Finals el suplente ocupa su sitio: en el equipo de quien lo tenga (también como
+-- Pala de Oro), en el mercado y en los sobres. Quien lo tenía recibe en caja la diferencia de valor, así
+-- que no pierde nada; las pujas y ofertas por el que se baja se anulan. Antes de arrancar solo cambia la lista.
+create or replace function public.m_finals_cambiar(p_sale text, p_entra text) returns text
+language plpgsql security definer set search_path = public as $$
+declare sale int := m_fin_uno(p_sale); entra int := m_fin_uno(p_entra); js m_jugadores; je m_jugadores;
+  r record; dif numeric; nt int := 0; nm int := 0;
+begin
+  select * into js from m_jugadores where id = sale;
+  select * into je from m_jugadores where id = entra;
+  if not js.finals then raise exception '% no está en el Finals.', js.nombre; end if;
+  if je.finals then raise exception '% ya está en el Finals.', je.nombre; end if;
+  if js.genero <> je.genero then raise exception 'Tienen que ser del mismo sexo.'; end if;
+  update m_jugadores set finals = (id = entra) where id in (sale, entra);
+  dif := greatest(0, round(js.valor - je.valor, 1));
+  for r in select p.liga, p.user_id from m_plantilla p join m_ligas l on l.id = p.liga
+           where p.jugador = sale and l.formato = 'finals' loop
+    update m_plantilla set jugador = entra, clausula = round(je.valor * m_cfg('clausula'), 1), venta = null
+      where liga = r.liga and jugador = sale;
+    update m_miembros set caja = caja + dif where liga = r.liga and user_id = r.user_id;
+    perform m_push(array[r.user_id], '🔁 ' || coalesce(js.corto, js.nombre) || ' no juega el Finals',
+      'En tu equipo entra ' || coalesce(je.corto, je.nombre) || case when dif > 0 then ' y recibes ' || m_fmt(dif) || ' de compensación' else '' end || '.');
+    nt := nt + 1;
+  end loop;
+  update m_alineacion a set jugadores = array_replace(jugadores, sale, entra),
+         capitan = case when capitan = sale then entra else capitan end
+    from m_ligas l where l.id = a.liga and l.formato = 'finals' and (sale = any(a.jugadores) or a.capitan = sale);
+  select count(*) into nm from m_ligas where formato = 'finals' and sale = any(mercado);
+  update m_ligas set mercado = case when sale = any(mercado) then array_replace(mercado, sale, entra)
+                                    when not exists (select 1 from m_plantilla p where p.liga = m_ligas.id and p.jugador = entra) then mercado || entra
+                                    else mercado end
+    where formato = 'finals';
+  update m_miembros m set sobre = array_replace(sobre, sale, entra)
+    from m_ligas l where l.id = m.liga and l.formato = 'finals' and sale = any(m.sobre);
+  delete from m_pujas p using m_ligas l where l.id = p.liga and l.formato = 'finals' and p.jugador = sale;
+  update m_ofertas o set estado = 'cancelada', resuelta = now()
+    from m_ligas l where l.id = o.liga and l.formato = 'finals' and o.jugador = sale and o.estado = 'pendiente';
+  update m_seguidos s set jugador = entra from m_ligas l
+    where l.id = s.liga and l.formato = 'finals' and s.jugador = sale
+      and not exists (select 1 from m_seguidos z where z.liga = s.liga and z.user_id = s.user_id and z.jugador = entra);
+  delete from m_seguidos s using m_ligas l where l.id = s.liga and l.formato = 'finals' and s.jugador = sale;
+  return js.nombre || ' sale y entra ' || je.nombre || '. '
+    || case when m_modo() = 'finals' then 'Estaba en ' || nt || ' equipos (cada dueño recibe ' || m_fmt(dif) || ') y en el mercado de ' || nm || ' ligas.'
+            else 'Aún no ha arrancado el Finals: solo cambia la lista.' end;
+end $$;
+
+-- Pasa TODAS las ligas al formato del Finals: las de más de 15 se dividen a sorteo en ligas de 15 como mucho
+-- (el creador se queda en la original, con el chat; las nuevas se llaman igual con «2», «3»…), se vacían los
+-- equipos, se reparte a cada mánager un sobre de 1 jugador del Finals y la clasificación empieza de cero.
+-- Primero se simula (p_hacer = false) y dice qué va a hacer; con p_hacer = true lo hace.
+-- Uso: select m_finals_arrancar(false);   y luego   select m_finals_arrancar(true);
+create or replace function public.m_finals_arrancar(p_hacer boolean) returns text
+language plpgsql security definer set search_path = public as $$
+declare nm int; nf int; l record; g int; k int; i int; orden uuid[]; nueva uuid; cod text; txt text := ''; u uuid;
+  tope int := m_cfg('fin_miembros')::int; nligas int := 0; ndiv int := 0; nmov int := 0; nsob int := 0; ahora timestamptz := now();
+begin
+  select count(*) filter (where genero = 'M'), count(*) filter (where genero = 'F') into nm, nf from m_jugadores where finals;
+  if nm < tope or nf < tope then
+    raise exception 'Faltan los jugadores del Finals: hay % chicos y % chicas marcados y hacen falta 16 y 16. Márcalos con select m_finals_jugadores(''Nombre, Nombre, …'');', nm, nf;
+  end if;
+  for l in select lg.id, lg.nombre, (select count(*) from m_miembros m where m.liga = lg.id) as n from m_ligas lg order by lg.creada loop
+    nligas := nligas + 1;
+    if l.n > tope then
+      g := ceil(l.n::numeric / tope)::int;
+      txt := txt || '«' || l.nombre || '» (' || l.n || ' mánagers) se divide a sorteo en ' || g || ' ligas. ';
+    end if;
+  end loop;
+  if not p_hacer then
+    return 'SIMULACIÓN: ' || nligas || ' ligas pasan al Finals (' || nm || ' chicos y ' || nf || ' chicas). '
+      || coalesce(nullif(txt, ''), 'Ninguna tiene más de ' || tope || ' mánagers. ')
+      || 'Se vacían todos los equipos y cada mánager recibe un sobre de 1 jugador. Para hacerlo: select m_finals_arrancar(true);';
+  end if;
+
+  insert into m_config (clave, valor) values ('modo', 'finals') on conflict (clave) do update set valor = 'finals';
+  -- 1) Dividir a sorteo las ligas grandes (reparto por turnos: tamaños iguales o casi)
+  for l in select lg.*, (select count(*) from m_miembros m where m.liga = lg.id) as n from m_ligas lg order by lg.creada loop
+    continue when l.n <= tope;
+    g := ceil(l.n::numeric / tope)::int;
+    select array_agg(user_id order by (user_id = l.creador) desc, random()) into orden from m_miembros where liga = l.id;
+    for k in 2..g loop
+      loop
+        cod := (select string_agg(substr('ABCDEFGHJKLMNPQRSTUVWXYZ23456789', 1 + floor(random() * 32)::int, 1), '') from generate_series(1, 6));
+        exit when not exists (select 1 from m_ligas where codigo = cod);
+      end loop;
+      insert into m_ligas (nombre, codigo, genero, clausulas, hora, cierre, creador, publica, formato, desde)
+        values (left(l.nombre, 27) || ' ' || k, cod, 'X', l.clausulas, l.hora, l.cierre,
+                case when l.publica then null else orden[k] end, l.publica, 'finals', ahora)
+        returning id into nueva;
+      i := k;
+      while i <= cardinality(orden) loop
+        u := orden[i];
+        insert into m_miembros (liga, user_id, caja, unido, visto)
+          select nueva, user_id, 0, unido, visto from m_miembros where liga = l.id and user_id = u;
+        delete from m_miembros where liga = l.id and user_id = u;
+        delete from m_seguidos where liga = l.id and user_id = u;
+        delete from m_chat_leido where liga = l.id and user_id = u;
+        perform m_log(nueva, 'entra', u, null, null, null);
+        nmov := nmov + 1;
+        i := i + g;
+      end loop;
+      perform m_push((select array_agg(user_id) from m_miembros where liga = nueva), '🏆 Tu liga para el Finals',
+        'Ahora juegas en «' || left(l.nombre, 27) || ' ' || k || '» (' || (select count(*) from m_miembros where liga = nueva) || ' mánagers). ¡Abre tu sobre!');
+      ndiv := ndiv + 1;
+    end loop;
+  end loop;
+  -- 2) Todas las ligas: mixtas, del Finals, equipos vacíos y clasificación desde cero
+  update m_ligas set formato = 'finals', genero = 'X', desde = ahora, mercado = '{}';
+  delete from m_pujas;
+  delete from m_plantilla;
+  delete from m_alineacion;
+  update m_ofertas set estado = 'cancelada', resuelta = ahora where estado = 'pendiente';
+  update m_miembros set sobre = '{}', sobre_visto = false, clausulazo = null, caja = 0;
+  update m_torneos set pagado = true;   -- lo que quedara por cobrar de torneos anteriores ya no se paga
+  -- 3) Un sobre a cada mánager (en orden al azar) y el mercado con todos los libres
+  for l in select id from m_ligas loop
+    for u in select user_id from m_miembros where liga = l.id order by random() loop
+      perform m_dar_sobre_fin(l.id, u);
+      nsob := nsob + 1;
+    end loop;
+    perform m_nuevo_mercado(l.id);
+    perform m_log(l.id, 'finals', null, null, null, null);
+  end loop;
+  perform m_push((select array_agg(distinct user_id) from m_miembros), '🏆 ¡Llega el Finals!',
+    'Tu liga empieza de cero: 1 chico + 1 chica. Abre tu sobre y pelea en el mercado por el otro.');
+  return 'Hecho: ' || nligas || ' ligas en el Finals' || case when ndiv > 0 then ' (' || ndiv || ' nuevas al dividir, ' || nmov || ' mánagers movidos)' else '' end
+    || ', ' || nsob || ' sobres repartidos.';
 end $$;
 
 -- --- Permisos -------------------------------------------------------------------------------
@@ -1462,7 +1824,13 @@ revoke execute on function public.m_soy(uuid), public.m_valor_plantilla(uuid, uu
   public.m_nuevo_mercado(uuid), public.m_dar_sobre(uuid, uuid), public.m_procesar(uuid), public.m_pts_foto(public.m_fotos),
   public.m_bloquear(int, text), public.m_foto(int, boolean), public.m_excepcion(timestamptz), public.m_excepcion_usuario(text, numeric), public.m_excepcion_liga(text, timestamptz), public.m_mover_cuenta(text, text, boolean), public.m_cerrar_excepcion(),
   public.m_abrir(), public.m_procesar_todas(), public.m_reemplazar_fuera(),
-  public.m_push(uuid[], text, text), public.m_tick(), public.m_chat_sin_leer(uuid, uuid) from public, anon, authenticated;
+  public.m_push(uuid[], text, text), public.m_tick(), public.m_chat_sin_leer(uuid, uuid),
+  public.m_fin(uuid), public.m_tope(uuid, text), public.m_fin_alinear(uuid, uuid), public.m_fin_soltar(uuid, uuid, char, int),
+  public.m_fin_valor_sale(uuid, uuid, char, int), public.m_dar_sobre_fin(uuid, uuid),
+  public.m_finals_jugadores(text), public.m_finals_arrancar(boolean) from public, anon, authenticated;
+revoke execute on function public.m_finals_ranking(boolean), public.m_fin_uno(text), public.m_finals_cambiar(text, text) from public, anon, authenticated;
+grant execute on function public.m_finals_jugadores(text), public.m_finals_arrancar(boolean), public.m_finals_ranking(boolean), public.m_finals_cambiar(text, text) to service_role;
+grant execute on function public.m_modo() to anon, authenticated;
 grant execute on function public.m_bloquear(int, text), public.m_foto(int, boolean), public.m_excepcion(timestamptz), public.m_excepcion_usuario(text, numeric), public.m_excepcion_liga(text, timestamptz), public.m_mover_cuenta(text, text, boolean), public.m_cerrar_excepcion(), public.m_abrir(), public.m_procesar_todas(), public.m_reemplazar_fuera(), public.m_tick() to service_role;
 revoke execute on function public.m_crear_liga(text, char, boolean), public.m_ver_liga(text), public.m_unirse(text), public.m_unirse_publica(), public.m_salir(uuid),
   public.m_mis_ligas(), public.m_liga(uuid), public.m_sobre_visto(uuid), public.m_alinear(uuid, int[], int), public.m_pujar(uuid, int, numeric),
