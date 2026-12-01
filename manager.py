@@ -231,7 +231,15 @@ try:
     # Jugadores del Finals: cuando Padel API publica los inscritos (32: 16 chicos y 16 chicas) se marcan solos.
     # Con menos de 30 no se toca nada (la lista aún no está completa); también se pueden marcar a mano con
     # select m_finals_jugadores('…') en Supabase.
+    # Una vez arrancado el Finals no se toca la lista sola: un cambio se hace con select m_finals_cambiar('Sale', 'Entra').
+    modo = (api('GET', 'm_config?clave=eq.modo&select=valor') or [{}])[0].get('valor')
     for tid, ids in (D.get('I') or {}).items():
+        if modo == 'finals':
+            ya = {r['id'] for r in api('GET', 'm_jugadores?finals=is.true&select=id') or []}
+            if ya != set(ids):
+                print(f'Mánager: OJO, los inscritos del Finals no cuadran con la lista del juego (salen {sorted(ya - set(ids))}, '
+                      f'entran {sorted(set(ids) - ya)}): cámbialos con m_finals_cambiar si hace falta')
+            continue
         if len(ids) < 30:
             print(f'Mánager: inscritos del Finals incompletos ({len(ids)}), no se marcan')
             continue

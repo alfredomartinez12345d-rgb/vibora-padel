@@ -1616,6 +1616,96 @@ begin
     || (select string_agg(coalesce(corto, nombre), ', ' order by genero, valor desc) from m_jugadores where finals);
 end $$;
 
+-- Marca solos a los 16 primeros del ranking de cada sexo (el ranking que trae Padel API cada noche).
+-- Primero enseña la lista (p_hacer = false) para compararla con la oficial; con p_hacer = true los marca.
+-- Uso: select m_finals_ranking(false);   y luego   select m_finals_ranking(true);
+create or replace function public.m_finals_ranking(p_hacer boolean) returns text
+language plpgsql security definer set search_path = public as $$
+declare n int := 16; ids int[]; txt text;
+begin
+  select array_agg(id) into ids from (
+    select id, row_number() over (partition by genero order by rank, valor desc, id) as k
+      from m_jugadores where rank is not null and genero in ('M', 'F')) z where k <= n;
+  select string_agg(g || ': ' || l, E'\n') into txt from (
+    select case genero when 'M' then 'Chicos' else 'Chicas' end g,
+           string_agg(rank || '. ' || nombre, ', ' order by rank, valor desc, id) l
+      from m_jugadores where id = any(ids) group by genero order by genero desc) z;
+  if not p_hacer then
+    return 'Se marcarían estos (los ' || n || ' primeros de cada ranking). Si cuadra con la lista oficial, '
+      || 'repite con true:' || E'\n' || coalesce(txt, '(no hay ranking)');
+  end if;
+  if m_modo() = 'finals' then
+    raise exception 'El Finals ya ha arrancado: para cambiar a alguien usa select m_finals_cambiar(''Sale'', ''Entra'');';
+  end if;
+  update m_jugadores set finals = (id = any(ids));
+  return 'Marcados para el Finals:' || E'\n' || txt;
+end $$;
+
+-- Un jugador por su nombre (como en m_finals_jugadores); si no lo encuentra o hay varios, avisa.
+create or replace function public.m_fin_uno(p_nom text) returns int
+language plpgsql security definer set search_path = public as $$
+declare n int; x int; nom text := btrim(coalesce(p_nom, ''));
+begin
+  if nom ~ '^\d+$' then select count(*), min(id) into n, x from m_jugadores where id = nom::int;
+  else
+    select count(*), min(id) into n, x from m_jugadores where m_sinac(nombre) = m_sinac(nom) or m_sinac(corto) = m_sinac(nom);
+    if n <> 1 then select count(*), min(id) into n, x from m_jugadores where m_sinac(nombre) like '%' || m_sinac(nom) || '%'; end if;
+    if n > 1 then
+      select count(*), min(id) into n, x from m_jugadores
+        where (m_sinac(nombre) like '%' || m_sinac(nom) || '%' or m_sinac(corto) = m_sinac(nom)) and coalesce(rank, 999) <= 100;
+    end if;
+  end if;
+  if n <> 1 then raise exception 'No sé quién es «%»%. Escribe el nombre completo, como sale en la app.', nom, case when n = 0 then '' else ' (hay ' || n || ')' end; end if;
+  return x;
+end $$;
+
+-- Un jugador del Finals se baja y entra su suplente (p. ej. select m_finals_cambiar('Galán', 'Leal');).
+-- En todas las ligas del Finals el suplente ocupa su sitio: en el equipo de quien lo tenga (también como
+-- Pala de Oro), en el mercado y en los sobres. Quien lo tenía recibe en caja la diferencia de valor, así
+-- que no pierde nada; las pujas y ofertas por el que se baja se anulan. Antes de arrancar solo cambia la lista.
+create or replace function public.m_finals_cambiar(p_sale text, p_entra text) returns text
+language plpgsql security definer set search_path = public as $$
+declare sale int := m_fin_uno(p_sale); entra int := m_fin_uno(p_entra); js m_jugadores; je m_jugadores;
+  r record; dif numeric; nt int := 0; nm int := 0;
+begin
+  select * into js from m_jugadores where id = sale;
+  select * into je from m_jugadores where id = entra;
+  if not js.finals then raise exception '% no está en el Finals.', js.nombre; end if;
+  if je.finals then raise exception '% ya está en el Finals.', je.nombre; end if;
+  if js.genero <> je.genero then raise exception 'Tienen que ser del mismo sexo.'; end if;
+  update m_jugadores set finals = (id = entra) where id in (sale, entra);
+  dif := greatest(0, round(js.valor - je.valor, 1));
+  for r in select p.liga, p.user_id from m_plantilla p join m_ligas l on l.id = p.liga
+           where p.jugador = sale and l.formato = 'finals' loop
+    update m_plantilla set jugador = entra, clausula = round(je.valor * m_cfg('clausula'), 1), venta = null
+      where liga = r.liga and jugador = sale;
+    update m_miembros set caja = caja + dif where liga = r.liga and user_id = r.user_id;
+    perform m_push(array[r.user_id], '🔁 ' || coalesce(js.corto, js.nombre) || ' no juega el Finals',
+      'En tu equipo entra ' || coalesce(je.corto, je.nombre) || case when dif > 0 then ' y recibes ' || m_fmt(dif) || ' de compensación' else '' end || '.');
+    nt := nt + 1;
+  end loop;
+  update m_alineacion a set jugadores = array_replace(jugadores, sale, entra),
+         capitan = case when capitan = sale then entra else capitan end
+    from m_ligas l where l.id = a.liga and l.formato = 'finals' and (sale = any(a.jugadores) or a.capitan = sale);
+  select count(*) into nm from m_ligas where formato = 'finals' and sale = any(mercado);
+  update m_ligas set mercado = case when sale = any(mercado) then array_replace(mercado, sale, entra)
+                                    when not exists (select 1 from m_plantilla p where p.liga = m_ligas.id and p.jugador = entra) then mercado || entra
+                                    else mercado end
+    where formato = 'finals';
+  update m_miembros m set sobre = array_replace(sobre, sale, entra)
+    from m_ligas l where l.id = m.liga and l.formato = 'finals' and sale = any(m.sobre);
+  delete from m_pujas p using m_ligas l where l.id = p.liga and l.formato = 'finals' and p.jugador = sale;
+  update m_ofertas o set estado = 'cancelada', resuelta = now()
+    from m_ligas l where l.id = o.liga and l.formato = 'finals' and o.jugador = sale and o.estado = 'pendiente';
+  update m_seguidos s set jugador = entra from m_ligas l
+    where l.id = s.liga and l.formato = 'finals' and s.jugador = sale
+      and not exists (select 1 from m_seguidos z where z.liga = s.liga and z.user_id = s.user_id and z.jugador = entra);
+  delete from m_seguidos s using m_ligas l where l.id = s.liga and l.formato = 'finals' and s.jugador = sale;
+  return js.nombre || ' sale y entra ' || je.nombre || '. '
+    || case when m_modo() = 'finals' then 'Estaba en ' || nt || ' equipos (cada dueño recibe ' || m_fmt(dif) || ') y en el mercado de ' || nm || ' ligas.'
+            else 'Aún no ha arrancado el Finals: solo cambia la lista.' end;
+end $$;
+
 -- Pasa TODAS las ligas al formato del Finals: las de más de 15 se dividen a sorteo en ligas de 15 como mucho
 -- (el creador se queda en la original, con el chat; las nuevas se llaman igual con «2», «3»…), se vacían los
 -- equipos, se reparte a cada mánager un sobre de 1 jugador del Finals y la clasificación empieza de cero.
@@ -1738,7 +1828,8 @@ revoke execute on function public.m_soy(uuid), public.m_valor_plantilla(uuid, uu
   public.m_fin(uuid), public.m_tope(uuid, text), public.m_fin_alinear(uuid, uuid), public.m_fin_soltar(uuid, uuid, char, int),
   public.m_fin_valor_sale(uuid, uuid, char, int), public.m_dar_sobre_fin(uuid, uuid),
   public.m_finals_jugadores(text), public.m_finals_arrancar(boolean) from public, anon, authenticated;
-grant execute on function public.m_finals_jugadores(text), public.m_finals_arrancar(boolean) to service_role;
+revoke execute on function public.m_finals_ranking(boolean), public.m_fin_uno(text), public.m_finals_cambiar(text, text) from public, anon, authenticated;
+grant execute on function public.m_finals_jugadores(text), public.m_finals_arrancar(boolean), public.m_finals_ranking(boolean), public.m_finals_cambiar(text, text) to service_role;
 grant execute on function public.m_modo() to anon, authenticated;
 grant execute on function public.m_bloquear(int, text), public.m_foto(int, boolean), public.m_excepcion(timestamptz), public.m_excepcion_usuario(text, numeric), public.m_excepcion_liga(text, timestamptz), public.m_mover_cuenta(text, text, boolean), public.m_cerrar_excepcion(), public.m_abrir(), public.m_procesar_todas(), public.m_reemplazar_fuera(), public.m_tick() to service_role;
 revoke execute on function public.m_crear_liga(text, char, boolean), public.m_ver_liga(text), public.m_unirse(text), public.m_unirse_publica(), public.m_salir(uuid),
