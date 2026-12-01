@@ -1781,7 +1781,7 @@ function mxUnirse(msg){const p=mx.prev;return `<div class="mxhead"><div class="t
   <input id="mxcod" class="mxcod" maxlength="6" minlength="6" required autocomplete="off" autocapitalize="characters" spellcheck="false" value="${esc(mx.cod)}" placeholder="······">
   <span class="sub" style="font-size:12px">Te lo pasa quien creó la liga (lo tiene en «🔗 Invitar»). Si te mandan el enlace por WhatsApp, entras sin escribir nada.</span>
   ${p?`<div class="card" style="background:var(--surface2);display:flex;flex-direction:column;gap:8px"><b style="font-family:var(--display);font-style:italic;font-size:26px;text-transform:uppercase;line-height:1">🔒 ${esc(p.nombre)}</b>
-    <div class="mxprev"><span>Jugadores</span><b>${p.formato==='finals'?'🏆 Finals':GEN[p.genero]}</b></div><div class="mxprev"><span>Clausulazos</span><b style="color:${p.clausulas?'var(--mint)':'var(--red)'}">💥 ${p.clausulas?'Sí':'No'}</b></div><div class="mxprev"><span>Mánagers</span><b>👥 ${p.miembros} de ${p.tope||58}</b></div></div>`:p===false?'<p class="fxmsg">No hay ninguna liga con ese código.</p>':''}
+    <div class="mxprev"><span>Jugadores</span><b>${p.formato==='finals'?'🏆 Finals':GEN[p.genero]}</b></div><div class="mxprev"><span>Clausulazos</span><b style="color:${p.clausulas?'var(--mint)':'var(--red)'}">💥 ${p.clausulas?'Sí':'No'}</b></div><div class="mxprev"><span>Mánagers</span><b>👥 ${p.miembros} de ${p.tope||58}</b></div>${p.desborda?'<span class="sub" style="font-size:12px">Esta está completa: entrarás en otra liga de su grupo con sitio (o en una nueva).</span>':''}</div>`:p===false?'<p class="fxmsg">No hay ninguna liga con ese código.</p>':''}
   <button class="btn mxyel" type="submit"${!p||p.lleno||mx.ocupado?' disabled':''}>${p&&p.lleno?'Liga llena':'🔑 Unirme'}</button></form>
   <button type="button" class="btn" data-mx="v-como">← Volver</button>`}
 function mxMisLigas(msg){const anon=mx.ses.user&&mx.ses.user.is_anonymous,pend=mx.ses.user&&mx.ses.user.new_email;
@@ -2159,8 +2159,9 @@ async function fxAccion(a,el){const sb=mx.sb;if(!sb)return;mx.msg=null;const err
     const id=await mxRpc('m_crear_liga',{p_nombre:nombre,p_genero:mx.crear.g,p_clausulas:mx.crear.c});if(!id)return;
     gcEvent('fantasy/liga','Fantasy: crea liga');await mxLigas();mx.tor=null;await mxAbrir(id,'clas')}
   else if(a==='unirse'){mx.cod=document.getElementById('mxcod').value.trim().toUpperCase();
-    const id=await mxRpc('m_unirse',{p_codigo:mx.cod});if(!id)return;gcEvent('fantasy/unirse','Fantasy: se une a liga');
-    if(codigoHash())history.replaceState(null,'',location.pathname+'#fantasy');mx.cod='';mx.prev=null;await mxLigas();mx.tor=null;await mxAbrir(id,'clas')}
+    const pv=mx.prev;const id=await mxRpc('m_unirse',{p_codigo:mx.cod});if(!id)return;gcEvent('fantasy/unirse','Fantasy: se une a liga');
+    if(codigoHash())history.replaceState(null,'',location.pathname+'#fantasy');mx.cod='';mx.prev=null;await mxLigas();mx.tor=null;await mxAbrir(id,'clas');
+    if(pv&&pv.desborda&&mx.L&&mx.L.liga)toast('«'+pv.nombre+'» estaba completa: entras en «'+mx.L.liga.nombre+'»')}
   else if(a==='salir'){if(mx.ses.user&&mx.ses.user.is_anonymous&&!confirm('Tu cuenta no tiene email: si sales, no podrás recuperarla. ¿Salir igualmente?'))return;await sb.auth.signOut();mx.vista='inicio';try{localStorage.removeItem('vibora-liga')}catch(e){}rerender()}
   }catch(e){err(e)}}
 async function mxAccion(a,x){const L=mx.L,h=mx.hoja,id=h&&h.id;

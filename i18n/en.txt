@@ -1013,3 +1013,7 @@ Clausulazos cerrados hasta el torneo => Buyouts closed until the tournament
 ⏳ Los clausulazos cierran 24 h antes del torneo: así quien pierde un jugador tiene margen para fichar otro. => ⏳ Buyouts close 24 h before the tournament, so whoever loses a player has time to sign another.
 re: Los clausulazos cierran 24 h antes del torneo \(([^)]*)\)\. => Buyouts close 24 h before the tournament ($1).
 re: Los clausulazos cerraron (\d+) h antes del torneo, para que nadie se quede sin margen para fichar\. => Buyouts closed $1 h before the tournament, so nobody is left without time to sign.
+Esta está completa: entrarás en otra liga de su grupo con sitio (o en una nueva). => This one is full: you’ll join another league in its group with space (or a new one).
+re: «([^»]+)» estaba completa: entras en «([^»]+)» => “$1” was full: you join “$2”
+⏳ Los clausulazos cierran 24 h antes del torneo. => ⏳ Buyouts close 24 h before the tournament.
+Los clausulazos cierran 24 h antes del torneo. => Buyouts close 24 h before the tournament.

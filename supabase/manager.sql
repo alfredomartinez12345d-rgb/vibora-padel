@@ -248,7 +248,8 @@ alter table public.m_ofertas alter column de drop not null;
 
 -- Modo Finals: formato de cada liga, desde cuándo cuenta su clasificación y quién juega el Finals
 alter table public.m_ligas add column if not exists formato text not null default 'normal';   -- 'normal' o 'finals'
-alter table public.m_ligas add column if not exists desde timestamptz;                       -- la clasificación cuenta los torneos desde aquí (null = todos)
+alter table public.m_ligas add column if not exists desde timestamptz;
+alter table public.m_ligas add column if not exists madre uuid references public.m_ligas on delete set null;  -- Finals: liga de la que salió al dividirse (mismo grupo)                       -- la clasificación cuenta los torneos desde aquí (null = todos)
 alter table public.m_jugadores add column if not exists finals boolean not null default false;  -- juega el Finals (lo pone GitHub o m_finals_jugadores)
 
 -- --- Reglas en un solo sitio ---------------------------------------------------
@@ -637,12 +638,54 @@ end $$;
 
 drop function if exists public.m_ver_liga(text);
 create or replace function public.m_ver_liga(p_codigo text)
-returns table (nombre text, genero char, clausulas boolean, miembros bigint, lleno boolean, tope int, formato text)
+returns table (nombre text, genero char, clausulas boolean, miembros bigint, lleno boolean, tope int, formato text, desborda boolean)
 language sql stable security definer set search_path = public as $$
-  select l.nombre, l.genero, l.clausulas, count(m.user_id), count(m.user_id) >= m_tope(l.id, 'miembros'), m_tope(l.id, 'miembros')::int, l.formato
+  select l.nombre, l.genero, l.clausulas, count(m.user_id), count(m.user_id) >= m_tope(l.id, 'miembros') and l.formato <> 'finals',
+         m_tope(l.id, 'miembros')::int, l.formato, count(m.user_id) >= m_tope(l.id, 'miembros') and l.formato = 'finals'
   from m_ligas l left join m_miembros m on m.liga = l.id
   where l.codigo = upper(trim(p_codigo)) group by l.id
 $$;
+
+-- Ligas divididas antes de existir «madre»: se reconocen por el nombre («NOMBRE 2», «NOMBRE 3»…)
+update m_ligas c set madre = p.id from m_ligas p
+  where c.formato = 'finals' and p.formato = 'finals' and c.madre is null and p.madre is null and not c.publica and not p.publica
+    and c.id <> p.id and c.nombre ~ ' \d+$' and c.nombre = left(p.nombre, 27) || ' ' || substring(c.nombre from ' (\d+)$')
+    and p.creada < c.creada;
+
+-- Finals: la liga del grupo (la original y las que salieron de ella) donde entra alguien nuevo. Si ya está en
+-- una del grupo, esa; si no, la primera con hueco; si están todas llenas, se crea otra («NOMBRE 5», «NOMBRE 6»…)
+-- con los mismos ajustes, su mercado y quien entra como creador.
+create or replace function public.m_fin_hueco(p_liga uuid) returns m_ligas
+language plpgsql security definer set search_path = public as $$
+declare raiz m_ligas; l m_ligas; k int; cod text; nombre_ text;
+begin
+  select * into raiz from m_ligas where id = (select coalesce(madre, id) from m_ligas where id = p_liga);
+  perform pg_advisory_xact_lock(hashtext('vibora-grupo-' || raiz.id));   -- que dos a la vez no creen dos ligas
+  select g.* into l from m_ligas g join m_miembros m on m.liga = g.id
+    where (g.id = raiz.id or g.madre = raiz.id) and m.user_id = auth.uid() limit 1;
+  if l.id is not null then return l; end if;
+  select g.* into l from m_ligas g where g.id = p_liga and (select count(*) from m_miembros m where m.liga = g.id) < m_tope(g.id, 'miembros');
+  if l.id is not null then return l; end if;
+  select g.* into l from m_ligas g
+    where (g.id = raiz.id or g.madre = raiz.id) and (select count(*) from m_miembros m where m.liga = g.id) < m_tope(g.id, 'miembros')
+    order by g.creada limit 1;
+  if l.id is not null then return l; end if;
+  select count(*) + 1 into k from m_ligas where id = raiz.id or madre = raiz.id;
+  loop
+    nombre_ := left(raiz.nombre, 27) || ' ' || k;
+    exit when not exists (select 1 from m_ligas where nombre = nombre_ and (id = raiz.id or madre = raiz.id));
+    k := k + 1;
+  end loop;
+  loop
+    cod := (select string_agg(substr('ABCDEFGHJKLMNPQRSTUVWXYZ23456789', 1 + floor(random() * 32)::int, 1), '') from generate_series(1, 6));
+    exit when not exists (select 1 from m_ligas where codigo = cod);
+  end loop;
+  insert into m_ligas (nombre, codigo, genero, clausulas, hora, cierre, creador, publica, formato, desde, madre)
+    values (nombre_, cod, 'X', raiz.clausulas, raiz.hora, raiz.cierre, auth.uid(), false, 'finals', raiz.desde, raiz.id)
+    returning * into l;
+  perform m_nuevo_mercado(l.id);
+  return l;
+end $$;
 
 create or replace function public.m_unirse(p_codigo text)
 returns uuid language plpgsql security definer set search_path = public as $$
@@ -654,6 +697,11 @@ begin
   select * into l from m_ligas where codigo = upper(trim(p_codigo)) for update;
   if l.id is null then raise exception 'No hay ninguna liga con ese código.'; end if;
   if exists (select 1 from m_miembros where liga = l.id and user_id = auth.uid()) then return l.id; end if;
+  -- Finals: el mismo enlace sirve siempre. Si está llena, a otra liga de su grupo con hueco; si no hay, se crea la siguiente
+  if l.formato = 'finals' then
+    l := m_fin_hueco(l.id);
+    if exists (select 1 from m_miembros where liga = l.id and user_id = auth.uid()) then return l.id; end if;
+  end if;
   if (select count(*) from m_miembros where liga = l.id) >= m_tope(l.id, 'miembros') then
     raise exception 'Esta liga ya está llena (% mánagers).', m_tope(l.id, 'miembros');
   end if;
@@ -1744,9 +1792,9 @@ begin
         cod := (select string_agg(substr('ABCDEFGHJKLMNPQRSTUVWXYZ23456789', 1 + floor(random() * 32)::int, 1), '') from generate_series(1, 6));
         exit when not exists (select 1 from m_ligas where codigo = cod);
       end loop;
-      insert into m_ligas (nombre, codigo, genero, clausulas, hora, cierre, creador, publica, formato, desde)
+      insert into m_ligas (nombre, codigo, genero, clausulas, hora, cierre, creador, publica, formato, desde, madre)
         values (left(l.nombre, 27) || ' ' || k, cod, 'X', l.clausulas, l.hora, l.cierre,
-                case when l.publica then null else orden[k] end, l.publica, 'finals', ahora)
+                case when l.publica then null else orden[k] end, l.publica, 'finals', ahora, case when l.publica then null else l.id end)
         returning id into nueva;
       i := k;
       while i <= cardinality(orden) loop
@@ -1828,7 +1876,7 @@ revoke execute on function public.m_soy(uuid), public.m_valor_plantilla(uuid, uu
   public.m_fin(uuid), public.m_tope(uuid, text), public.m_fin_alinear(uuid, uuid), public.m_fin_soltar(uuid, uuid, char, int),
   public.m_fin_valor_sale(uuid, uuid, char, int), public.m_dar_sobre_fin(uuid, uuid),
   public.m_finals_jugadores(text), public.m_finals_arrancar(boolean) from public, anon, authenticated;
-revoke execute on function public.m_finals_ranking(boolean), public.m_fin_uno(text), public.m_finals_cambiar(text, text) from public, anon, authenticated;
+revoke execute on function public.m_finals_ranking(boolean), public.m_fin_uno(text), public.m_fin_hueco(uuid), public.m_finals_cambiar(text, text) from public, anon, authenticated;
 grant execute on function public.m_finals_jugadores(text), public.m_finals_arrancar(boolean), public.m_finals_ranking(boolean), public.m_finals_cambiar(text, text) to service_role;
 grant execute on function public.m_modo() to anon, authenticated;
 grant execute on function public.m_bloquear(int, text), public.m_foto(int, boolean), public.m_excepcion(timestamptz), public.m_excepcion_usuario(text, numeric), public.m_excepcion_liga(text, timestamptz), public.m_mover_cuenta(text, text, boolean), public.m_cerrar_excepcion(), public.m_abrir(), public.m_procesar_todas(), public.m_reemplazar_fuera(), public.m_tick() to service_role;
