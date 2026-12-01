@@ -13,6 +13,8 @@ Uso: python3 manager.py DATOS   (después de build.py, que deja DATOS/app.json)
 
 La previa de los torneos Premier también puntúa (victoria +2; lo demás igual, sin
 campeón) y el «cae en su primer partido» cuenta desde la previa.
+El Finals (8 parejas, cuartos-semis-final) tiene su propia tabla: FINALS_PTS.
+5. Marca a los jugadores del Finals (m_jugadores.finals) cuando Padel API publica sus inscritos.
 Las reglas de puntos son las mismas que enseña la app (template.html, función mxPartido).
 Sin SUPABASE_URL y SUPABASE_SERVICE_KEY solo calcula y muestra un resumen.
 """
@@ -86,18 +88,31 @@ for m in ms:
 SORPRESA_GRANDE = 1 / (1 + 10 ** (100 / 400))   # 100 puntos de Elo menos que el rival
 
 
+# Finals: solo juegan las 8 mejores parejas y la mitad cae en su primer partido (cuartos), así que no se
+# resta por caer, cada set vale el doble (el que cae 1-2 suma algo), las sorpresas valen más y las
+# victorias crecen ronda a ronda (cuartos +6, semis +10, final +15; el campeón ya va en la final).
+FINALS_PTS = {'vict': {1: 15, 2: 10, 4: 6}, 'camp': 0, 'set': 2, 'sorpresa': (3, 6), 'primero': 0}
+NORMAL_PTS = {'vict': {1: 12, 2: 8, 4: 5}, 'camp': 5, 'set': 1, 'sorpresa': (2, 4), 'primero': -2}
+
+
+def es_finals(tid):
+    t = T.get(tid)
+    return bool(t) and str(t[2] or '') == 'finals'
+
+
 def pts_partido(m, s, primero):
     if m['w'] is None or m['st'] > 2:
         return None
     gana = m['w'] == s
     previa = bool(m.get('q'))
-    vict = 2 if previa else {1: 12, 2: 8, 4: 5}.get(m['ronda'], 3)
-    camp = 5 if m['ronda'] == 1 and not previa else 0
+    R = FINALS_PTS if es_finals(m['t']) else NORMAL_PTS
+    vict = 2 if previa else R['vict'].get(m['ronda'], 3)
+    camp = R['camp'] if m['ronda'] == 1 and not previa else 0
     if m['st'] in (1, 2):   # abandono o no presentado: solo cuenta ganar
         return (vict + camp) if gana else 0
     p = 0
     sets = [(x[s], x[1 - s]) for x in m['sets'] if len(x) >= 2]
-    p += sum(1 for a, b in sets if a > b)                       # sets ganados
+    p += R['set'] * sum(1 for a, b in sets if a > b)            # sets ganados
     p += 2 * sum(1 for a, b in sets if a == 6 and b == 0)       # roscos a favor
     p -= sum(1 for a, b in sets if a == 0 and b == 6)           # roscos en contra
     if gana:
@@ -107,9 +122,9 @@ def pts_partido(m, s, primero):
         pre = m.get('pre')
         if pre is not None:
             mio = pre if s == 0 else 1 - pre
-            p += 4 if mio < SORPRESA_GRANDE else 2 if mio < 0.5 else 0
+            p += R['sorpresa'][1] if mio < SORPRESA_GRANDE else R['sorpresa'][0] if mio < 0.5 else 0
     elif primero:
-        p -= 2                                                  # cae en su primer partido
+        p += R['primero']                                       # cae en su primer partido
     return p
 
 
@@ -212,5 +227,17 @@ try:
             api('POST', 'm_puntos?on_conflict=torneo,jugador', filas[k:k + 500], 'resolution=merge-duplicates')
         print(f"Mánager: puntos de {len(filas)} jugadores en {t['nombre']}")
     print('Mánager: mercados cerrados:', api('POST', 'rpc/m_procesar_todas', {}))
+
+    # Jugadores del Finals: cuando Padel API publica los inscritos (32: 16 chicos y 16 chicas) se marcan solos.
+    # Con menos de 30 no se toca nada (la lista aún no está completa); también se pueden marcar a mano con
+    # select m_finals_jugadores('…') en Supabase.
+    for tid, ids in (D.get('I') or {}).items():
+        if len(ids) < 30:
+            print(f'Mánager: inscritos del Finals incompletos ({len(ids)}), no se marcan')
+            continue
+        lista = ','.join(str(i) for i in ids)
+        api('PATCH', f'm_jugadores?id=in.({lista})&finals=is.false', {'finals': True})
+        api('PATCH', f'm_jugadores?id=not.in.({lista})&finals=is.true', {'finals': False})
+        print(f'Mánager: {len(ids)} jugadores marcados para el Finals')
 except Exception as e:
     print('Mánager: error con Supabase:', e)

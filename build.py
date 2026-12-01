@@ -287,6 +287,16 @@ sin_foto = sorted((p[5], p[0], pid) for pid, p in P.items() if not p[7] and p[5]
 print('fotos propias', propias, '· top 100 sin foto:', ', '.join(f'{n} (id {i}, n.º {r})' for r, n, i in sin_foto) or 'ninguno')
 
 data = {'otp': os.environ.get('FANTASY_CODIGO') == '1', 'snap': datetime.date.today().isoformat(), 'rk': rk_from[::-1], 'yt': yt_handles, 'P': P, 'T': T, 'M': M, 'Q': Q}
+# Inscritos del Finals (por jugar o en juego): los usa manager.py para marcar a los jugadores de las ligas del Finals
+fin_ins = {}
+for t in T:
+    if t[2] == 'finals' and t[8] in ('pending', 'live') and t[0] in pf:
+        ids = sorted({p['id'] for f in pf[t[0]] for p in leer(f).get('data', []) if p.get('id') in P})
+        if ids:
+            fin_ins[str(t[0])] = ids
+if fin_ins:
+    data['I'] = fin_ins
+    print('inscritos del Finals:', {k: len(v) for k, v in fin_ins.items()})
 # Copia de los datos de la app para manager.py (valores y puntos del fantasy)
 json.dump(data, open(os.path.join(d_meta, 'app.json'), 'w', encoding='utf-8'), ensure_ascii=False, separators=(',', ':'))
 # Partido destacado en la portada (destacado.json, junto a template.html)

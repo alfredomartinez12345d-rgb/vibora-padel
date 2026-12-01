@@ -497,6 +497,7 @@ nav.bot a[hidden]{display:none}
 .mxpista::before{content:"";position:absolute;inset:10px 8px;border:1.5px solid rgba(255,255,255,.5);border-radius:4px;pointer-events:none}
 .mxpista .g{position:relative;display:grid;grid-template-columns:1fr 1fr;gap:16px 18px;max-width:300px;margin:0 auto}
 .mxpista .red{grid-column:1/-1;border-top:2px dashed rgba(255,255,255,.75);margin:2px 0}
+.mxpista.fin .g{grid-template-columns:1fr;max-width:150px}
 .mxbench{display:flex;gap:10px;justify-content:center}.mxbench .cr{width:30%;max-width:110px}
 .mxreq{display:flex;flex-wrap:wrap;gap:6px}.mxreq span{font-size:12px;font-weight:700;padding:3px 9px;border-radius:999px;background:rgba(61,220,151,.14);color:#a8f0cc}.mxreq span.mal{background:rgba(255,93,108,.16);color:#ffb3ba}
 .mxlock{display:flex;justify-content:space-between;align-items:center;gap:8px;background:var(--surface);border:1px solid var(--line);border-radius:12px;padding:9px 12px;font-size:13px}.mxlock b{color:var(--gold);font-variant-numeric:tabular-nums}
@@ -540,6 +541,7 @@ nav.bot a[hidden]{display:none}
 .pack.boom{animation:boom .45s forwards}@keyframes boom{to{transform:scale(1.6);opacity:0;filter:brightness(3)}}
 #mxpack .flash{position:absolute;inset:0;background:#fff;opacity:0;pointer-events:none}#mxpack .flash.go{animation:flash .6s}@keyframes flash{0%{opacity:0}15%{opacity:.9}100%{opacity:0}}
 .pkc{display:grid;grid-template-columns:repeat(2,118px);gap:12px;justify-content:center}
+.pkc.uno{grid-template-columns:150px}.pkc.uno .flip{width:150px;height:215px}
 .flip{perspective:700px;height:170px;opacity:0;transform:translateY(20px) scale(.9);transition:opacity .35s,transform .35s}.flip.in{opacity:1;transform:none}
 .flip .rot{position:relative;width:100%;height:100%;transition:transform .7s cubic-bezier(.3,1.4,.5,1);transform-style:preserve-3d}.flip.on .rot{transform:rotateY(180deg)}
 .flip .bk,.flip .cr{position:absolute;inset:0;backface-visibility:hidden;-webkit-backface-visibility:hidden}
@@ -1322,6 +1324,7 @@ const tablaPuntos=en=>`<table class="st8"><tbody>${PUNTOS(en).map(([i,t,p])=>`<t
   <tr><td><b>${en?'Major tournament':'Torneo Major'}</b> ${en?'(everything)':'(todo)'}</td><td></td><td style="color:var(--gold)">×2</td></tr><tr><td><b>${en?'Golden Racket':'Pala de Oro'}</b></td><td></td><td style="color:var(--gold)">×2</td></tr></tbody></table>`;
 INFO.reglas=()=>`<h3>Cómo se juega</h3>
   <p>Víbora Fantasy es un juego gratuito: compites con tus amigos con jugadores reales de Premier Padel. Gana quien más puntos sume durante la temporada.</p>
+  ${mx.modo==='finals'?`<div class="card" style="border-color:var(--gold)"><h4 style="margin-top:0">🏆 Especial Finals de Barcelona</h4><ul><li>Todas las ligas empiezan de cero, con <b>15 mánagers como máximo</b> (las más grandes se han dividido a sorteo).</li><li>Solo se fichan los <b>32 jugadores del Finals</b>. Tu equipo es <b>1 chico + 1 chica</b> y juegan siempre los dos: no hay revés ni drive. Uno es tu Pala de Oro.</li><li>Tu sobre trae <b>1 jugador</b> y tu caja lo compensa: jugador + caja = 120 M para todos. El otro lo peleas en el mercado, donde están todos los libres.</li><li>Si fichas a alguien del mismo sexo que uno tuyo (puja, cláusula u oferta), el tuyo <b>se vende a la liga por su valor</b> y vuelve al mercado. Tras ficharlo, nadie puede pagar su cláusula durante 2 días.</li><li>Puntos: cuartos +6, semis +10, final +15, cada set +2, sorpresas +3/+6 y no se resta por caer en cuartos.</li></ul></div>`:''}
   <h4>1. Tu plantilla</h4><ul><li>Al entrar en una liga abres un <b>sobre con 4 jugadores</b>. Si el sobre vale menos de 45 M, la diferencia se suma a tu caja.</li><li>Empiezas con <b>100 M en caja</b> para fichar. Los millones son ficticios.</li><li>Puedes tener <b>hasta 6 jugadores</b>. Solo se fichan jugadores del top 100 de su ranking.</li></ul>
   <h4>2. El mercado</h4><ul><li>Cada día salen <b>8 jugadores libres</b> nuevos.</li><li>Las <b>pujas son a ciegas</b>: nadie ve las de los demás. Al cerrar el mercado, gana la puja más alta.</li><li>Puedes pujar hasta tu caja más un 20 % del valor de tu plantilla. Si te quedas en negativo cuando empieza un torneo, no puntúas en él.</li><li>Puedes <b>vender a la liga</b> al momento, por su valor, o poner a un jugador en venta para recibir ofertas.</li><li>Las <b>ofertas entre mánagers</b> duran 48 horas.</li></ul>
   <h4>3. Cláusulas (si tu liga las tiene)</h4><ul><li>Cada jugador tiene una cláusula: 1,25 veces lo que se pagó por él. Cualquiera puede pagarla y llevárselo.</li><li>Durante los 7 días siguientes a ficharlo, nadie puede pagar su cláusula.</li><li>Puedes <b>blindarlo</b>: cada 1 M que pagas sube la cláusula 2 M, hasta 1,5 veces su valor.</li><li>Si te quitan un jugador por cláusula, no puedes recuperarlo hasta pasados 7 días.</li></ul>
@@ -1333,6 +1336,7 @@ INFO.reglas=()=>`<h3>Cómo se juega</h3>
   <button type="button" class="btn" data-info="intro" style="width:100%;margin-top:6px">Ver la introducción</button>`;
 INFO_EN.reglas=()=>`<h3>How to play</h3>
   <p>Víbora Fantasy is a free game: you compete with your friends using real Premier Padel players. Whoever scores the most points over the season wins.</p>
+  ${mx.modo==='finals'?`<div class="card" style="border-color:var(--gold)"><h4 style="margin-top:0">🏆 Barcelona Finals special</h4><ul><li>Every league starts from scratch, with <b>15 managers at most</b> (the biggest ones were split at random).</li><li>Only the <b>32 Finals players</b> can be signed. Your team is <b>1 man + 1 woman</b> and both always play: no backhand or forehand side. One of them is your Golden Racket.</li><li>Your pack has <b>1 player</b> and your budget makes up for it: player + budget = 120 M for everyone. You fight for the other one in the market, where all free players are listed.</li><li>If you sign someone of the same gender as one of yours (bid, clause or offer), yours <b>is sold to the league at their value</b> and goes back to the market. After a signing, nobody can pay that clause for 2 days.</li><li>Points: quarter-finals +6, semi-finals +10, final +15, each set +2, upsets +3/+6, and nothing is deducted for losing in the quarter-finals.</li></ul></div>`:''}
   <h4>1. Your squad</h4><ul><li>When you join a league you open a <b>pack with 4 players</b>. If the pack is worth less than 45 M, the difference is added to your budget.</li><li>You start with <b>100 M</b> to sign players. The millions are fictional.</li><li>You can have <b>up to 6 players</b>. Only players in the top 100 of their ranking can be signed.</li></ul>
   <h4>2. The market</h4><ul><li>Every day <b>8 new free agents</b> come out.</li><li><b>Bids are blind</b>: nobody sees anyone else's. When the market closes, the highest bid wins.</li><li>You can bid up to your budget plus 20% of your squad's value. If you are in the red when a tournament starts, you don't score in it.</li><li>You can <b>sell to the league</b> straight away, at the player's value, or list a player to receive offers.</li><li><b>Offers between managers</b> last 48 hours.</li></ul>
   <h4>3. Release clauses (if your league has them)</h4><ul><li>Every player has a release clause: 1.25 times what was paid for them. Anyone can pay it and take the player.</li><li>For 7 days after signing a player, nobody can pay their clause.</li><li>You can <b>shield</b> a player: every 1 M you pay raises the clause by 2 M, up to 1.5 times their value.</li><li>If a player is taken from you by clause, you can't get them back for 7 days.</li></ul>
@@ -1617,8 +1621,9 @@ async function mxInit(){if(mx.sb||mx.cargando||!SUPA)return;mx.cargando=true;
     await mxCargar()}catch(e){mx.msg={t:'No se ha podido conectar con el fantasy. Prueba en un rato.'}}
   mx.cargando=false;rerender()}
 async function mxCargar(){if(!mx.sb)return;
-  const [j,e]=await Promise.all([mx.sb.from('m_jugadores').select('id,genero,lado,rank,valor'),mx.sb.from('m_estado').select('*').eq('id',1).maybeSingle()]);
-  mx.J={};(j.data||[]).forEach(r=>mx.J[r.id]={...r,valor:+r.valor});mx.est=e.data||{};
+  /* «finals» y m_modo llegan con el SQL del Finals: si aún no está pegado en Supabase, se sigue como antes */
+  const [j,e,md]=await Promise.all([mx.sb.from('m_jugadores').select('id,genero,lado,rank,valor,finals').then(r=>r.error?mx.sb.from('m_jugadores').select('id,genero,lado,rank,valor'):r),mx.sb.from('m_estado').select('*').eq('id',1).maybeSingle(),mx.sb.rpc('m_modo').then(x=>x,()=>({}))]);
+  mx.J={};(j.data||[]).forEach(r=>mx.J[r.id]={...r,valor:+r.valor});mx.est=e.data||{};mx.modo=(md&&md.data)||'normal';
   if(!mx.ses){mx.perfil=null;rerender();return}
   const pf=await mx.sb.from('perfiles').select('*').eq('id',mx.ses.user.id).maybeSingle();mx.perfil=pf.data||null;
   if(mx.perfil){try{const eq=await mx.sb.from('equipos').select('user_id').eq('user_id',mx.ses.user.id).maybeSingle();mx.antiguo=!!(eq&&eq.data)}catch(e){mx.antiguo=false}}
@@ -1653,17 +1658,25 @@ const TIERN={elite:'Élite',oro:'Oro',plata:'Plata','':'Bronce'};
 const mxLado=id=>(mx.J[id]&&mx.J[id].lado)||(P[id]&&(P[id].side==='backhand'?'R':P[id].side==='drive'?'D':null));
 const mxGen=id=>(mx.J[id]&&mx.J[id].genero)||(P[id]&&P[id].cat==='women'?'F':'M');
 const mxNom=id=>P[id]?(P[id].sn||P[id].name):'Jugador '+id;
+/* Ligas del Finals: 1 chico + 1 chica de los 32 del Finals, juegan los dos; fichar a uno del mismo sexo vende el tuyo */
+const mxFin=()=>!!(mx.L&&mx.L.liga&&mx.L.liga.formato==='finals');
+const mxMismo=id=>{const y=mxYo();return y?y.jugadores.map(p=>p.id).find(x=>x!==id&&mxGen(x)===mxGen(id)):undefined};
+const GENF={M:'un chico',F:'una chica'};
 const LADO={R:'Revés',D:'Drive'};
 const SEAS=()=>T.filter(t=>!isFipT(t)&&!t.hidden&&M.some(m=>m.t===t.id)).sort((a,b)=>a.start<b.start?-1:1);
 const SG=1/(1+Math.pow(10,100/400));
-function mxPartido(m,s,primero){if(m.w==null||m.st>2)return null;const gana=m.w===s,v=m.q?2:{1:12,2:8,4:5}[m.round]||3,kv=m.q?'vq':'vict',fin=m.round===1&&!m.q;
+/* Puntos de un partido (los mismos que manager.py). El Finals tiene su tabla: cuartos +6, semis +10, final +15,
+   cada set +2, sorpresas +3/+6 y no se resta por caer en el primer partido */
+const esFinalsT=tid=>{const t=tb(tid);return !!t&&t.level==='finals'};
+const PTS_N={v:{1:12,2:8,4:5},camp:5,set:1,sorp:[2,4],primero:-2},PTS_F={v:{1:15,2:10,4:6},camp:0,set:2,sorp:[3,6],primero:0};
+function mxPartido(m,s,primero){if(m.w==null||m.st>2)return null;const R=esFinalsT(m.t)?PTS_F:PTS_N,gana=m.w===s,v=m.q?2:R.v[m.round]||3,kv=m.q?'vq':'vict',fin=m.round===1&&!m.q&&R.camp>0;
   const c={vict:0,vq:0,camp:0,sets:0,sin:0,rosco:0,sorp:0,primero:0,cero:0},n={vict:0,vq:0,camp:0,sets:0,sin:0,rosco:0,sorp:0,grande:0,primero:0,cero:0};
-  if(m.st===1||m.st===2){if(gana){c[kv]=v;n[kv]=1;if(fin){c.camp=5;n.camp=1}}return{c,n}}
+  if(m.st===1||m.st===2){if(gana){c[kv]=v;n[kv]=1;if(fin){c.camp=R.camp;n.camp=1}}return{c,n}}
   const st=(m.sets||[]).filter(x=>x.length>=2).map(x=>[x[s],x[1-s]]);
-  n.sets=st.filter(([a,b])=>a>b).length;c.sets=n.sets;n.rosco=st.filter(([a,b])=>a===6&&b===0).length;c.rosco=2*n.rosco;n.cero=st.filter(([a,b])=>a===0&&b===6).length;c.cero=-n.cero;
-  if(gana){c[kv]=v;n[kv]=1;if(fin){c.camp=5;n.camp=1}if(st.every(([a,b])=>a>b)){c.sin=1;n.sin=1}
-    if(m.pre!=null){const mio=s===0?m.pre:1-m.pre;if(mio<.5){n.sorp=1;c.sorp=mio<SG?4:2;if(mio<SG)n.grande=1}}}
-  else if(primero){c.primero=-2;n.primero=1}
+  n.sets=st.filter(([a,b])=>a>b).length;c.sets=R.set*n.sets;n.rosco=st.filter(([a,b])=>a===6&&b===0).length;c.rosco=2*n.rosco;n.cero=st.filter(([a,b])=>a===0&&b===6).length;c.cero=-n.cero;
+  if(gana){c[kv]=v;n[kv]=1;if(fin){c.camp=R.camp;n.camp=1}if(st.every(([a,b])=>a>b)){c.sin=1;n.sin=1}
+    if(m.pre!=null){const mio=s===0?m.pre:1-m.pre;if(mio<.5){n.sorp=1;c.sorp=mio<SG?R.sorp[1]:R.sorp[0];if(mio<SG)n.grande=1}}}
+  else if(primero&&R.primero){c.primero=R.primero;n.primero=1}
   return{c,n}}
 const mxCache={};
 function mxTorneo(pid,tid){const k=pid+':'+tid;if(mxCache[k])return mxCache[k];
@@ -1757,10 +1770,10 @@ function mxComo(msg,logo){return `<div class="mxhead"><div class="tt"><h1>¿Cóm
   ${mx.ligas.length?'<button type="button" class="btn" data-mx="v-inicio">← Mis ligas</button>':mxPushCard()}${logo}`}
 function mxCrear(msg){const c=mx.crear;return `<div class="mxhead"><div class="tt"><h1>Crear liga con amigos</h1></div></div>${msg}
   <form class="card fxform" data-fx="crear"><label class="mxlbl" for="mxnl">Nombre de la liga</label><input id="mxnl" required minlength="3" maxlength="30" placeholder="LOS DEL JUEVES" style="text-transform:uppercase;font-family:var(--display);font-size:20px;font-weight:700">
-  <span class="mxlbl">¿A quién se puede fichar?</span><div class="mxseg">${['M','X','F'].map(g=>`<button type="button" data-mxg="${g}" aria-pressed="${c.g===g}">${GEN[g]}</button>`).join('')}</div>
-  <span class="sub" style="font-size:12px">Se refiere a los jugadores profesionales del fantasy. A la liga se puede apuntar cualquiera.</span>
+  ${mx.modo==='finals'?`<div class="card" style="background:var(--surface2)"><b>🏆 Liga del Finals</b><p class="sub" style="font-size:12px;margin-top:4px">Con los 32 jugadores del Finals de Barcelona: cada mánager tiene 1 chico + 1 chica. Máximo 15 mánagers.</p></div>`:`<span class="mxlbl">¿A quién se puede fichar?</span><div class="mxseg">${['M','X','F'].map(g=>`<button type="button" data-mxg="${g}" aria-pressed="${c.g===g}">${GEN[g]}</button>`).join('')}</div>
+  <span class="sub" style="font-size:12px">Se refiere a los jugadores profesionales del fantasy. A la liga se puede apuntar cualquiera.</span>`}
   <div style="display:flex;justify-content:space-between;align-items:center"><span class="mxlbl">💥 Clausulazos</span><span class="mxseg mxsino"><button type="button" data-mxc="1" data-v="1" aria-pressed="${c.c}">Sí</button><button type="button" data-mxc="0" data-v="0" aria-pressed="${!c.c}">No</button></span></div>
-  <span class="sub" style="font-size:12px">Máximo 58 mánagers. Cada jugador solo puede ser de uno.</span>
+  <span class="sub" style="font-size:12px">Máximo ${mx.modo==='finals'?15:58} mánagers. Cada jugador solo puede ser de uno.</span>
   <button class="btn mxyel" type="submit"${mx.ocupado?' disabled':''}>➕ Crear liga</button><span class="sub" style="font-size:12px;text-align:center">⚠ Lo que se puede fichar y los clausulazos no se pueden cambiar después.</span></form>
   <button type="button" class="btn" data-mx="v-como">← Volver</button>`}
 function mxUnirse(msg){const p=mx.prev;return `<div class="mxhead"><div class="tt"><h1>Unirme a la liga de mis amigos</h1></div></div>${msg}
@@ -1768,7 +1781,7 @@ function mxUnirse(msg){const p=mx.prev;return `<div class="mxhead"><div class="t
   <input id="mxcod" class="mxcod" maxlength="6" minlength="6" required autocomplete="off" autocapitalize="characters" spellcheck="false" value="${esc(mx.cod)}" placeholder="······">
   <span class="sub" style="font-size:12px">Te lo pasa quien creó la liga (lo tiene en «🔗 Invitar»). Si te mandan el enlace por WhatsApp, entras sin escribir nada.</span>
   ${p?`<div class="card" style="background:var(--surface2);display:flex;flex-direction:column;gap:8px"><b style="font-family:var(--display);font-style:italic;font-size:26px;text-transform:uppercase;line-height:1">🔒 ${esc(p.nombre)}</b>
-    <div class="mxprev"><span>Jugadores</span><b>${GEN[p.genero]}</b></div><div class="mxprev"><span>Clausulazos</span><b style="color:${p.clausulas?'var(--mint)':'var(--red)'}">💥 ${p.clausulas?'Sí':'No'}</b></div><div class="mxprev"><span>Mánagers</span><b>👥 ${p.miembros} de 58</b></div></div>`:p===false?'<p class="fxmsg">No hay ninguna liga con ese código.</p>':''}
+    <div class="mxprev"><span>Jugadores</span><b>${p.formato==='finals'?'🏆 Finals':GEN[p.genero]}</b></div><div class="mxprev"><span>Clausulazos</span><b style="color:${p.clausulas?'var(--mint)':'var(--red)'}">💥 ${p.clausulas?'Sí':'No'}</b></div><div class="mxprev"><span>Mánagers</span><b>👥 ${p.miembros} de ${p.tope||58}</b></div></div>`:p===false?'<p class="fxmsg">No hay ninguna liga con ese código.</p>':''}
   <button class="btn mxyel" type="submit"${!p||p.lleno||mx.ocupado?' disabled':''}>${p&&p.lleno?'Liga llena':'🔑 Unirme'}</button></form>
   <button type="button" class="btn" data-mx="v-como">← Volver</button>`}
 function mxMisLigas(msg){const anon=mx.ses.user&&mx.ses.user.is_anonymous,pend=mx.ses.user&&mx.ses.user.new_email;
@@ -1778,7 +1791,7 @@ function mxMisLigas(msg){const anon=mx.ses.user&&mx.ses.user.is_anonymous,pend=m
   const u=mx.ses.user,via=anon?'Cuenta sin email':(u.app_metadata&&u.app_metadata.provider==='google')||(u.identities||[]).some(i=>i.provider==='google')?'Con Google':u.email?esc(u.email):'';
   return `<div class="mxcuenta"><button type="button" class="av" data-mx="perfil" aria-label="Cambiar mi foto">${mxAv(mx.perfil.nombre,u.id)}<i>📷</i></button><span class="q"><b>${esc(mx.perfil.nombre)}</b><small>${via}</small></span><button type="button" class="btn" data-fx="salir">Cerrar sesión</button></div>
   <div class="mxhead"><div class="tt"><h1>Mis ligas</h1></div></div>${msg}
-  <div class="list" style="display:flex;flex-direction:column;gap:10px">${mx.ligas.map(l=>`<button type="button" class="card mxl" data-mxliga="${l.id}"><span style="font-size:22px">${l.publica?'🌍':'🔒'}</span><span class="nm"><b>${esc(l.nombre)}</b><small>${GEN[l.genero]} · 👥 ${l.miembros}/58 mánagers${l.clausulas?' · 💥':''}</small></span><span class="pos">${l.puesto}º<small>de ${l.miembros}</small></span></button>`).join('')}</div>
+  <div class="list" style="display:flex;flex-direction:column;gap:10px">${mx.ligas.map(l=>`<button type="button" class="card mxl" data-mxliga="${l.id}"><span style="font-size:22px">${l.publica?'🌍':'🔒'}</span><span class="nm"><b>${esc(l.nombre)}</b><small>${l.formato==='finals'?'🏆 Finals':GEN[l.genero]} · 👥 ${l.miembros}/${l.tope||58} mánagers${l.clausulas?' · 💥':''}</small></span><span class="pos">${l.puesto}º<small>de ${l.miembros}</small></span></button>`).join('')}</div>
   <button type="button" class="btn" data-mx="v-como" style="align-self:stretch;padding:12px">+ Unirme o crear otra liga</button>${mxPushCard()}${guardar}`}
 
 function mxLigaView(msg){const L=mx.L,yo=L.yo,tab=mx.tab,tit={clas:'Clasificación',plan:'Plantilla',merc:'Mercado',vest:'Vestuario',chat:'Chat'}[tab];
@@ -1789,7 +1802,8 @@ function mxLigaView(msg){const L=mx.L,yo=L.yo,tab=mx.tab,tit={clas:'Clasificaci�
   const blo=L.estado&&L.estado.bloqueado,gu=mx.borr.guardada||[],vg=mxValida(gu),sucio=JSON.stringify(gu)!==JSON.stringify(mx.borr.j);mx.borr.sucio=sucio;
   const falta=k=>({R:'un revés',D:'un drive',M:'un chico',F:'una chica'})[k];
   const motivo=gu.length<4?`tienes ${gu.length} de 4 en la pista`:['R','D',...(vg.X?['M','F']:[])].filter(k=>vg.n[k]<2).map(k=>'te falta '+falta(k)).join(' y ');
-  const avisoAli=blo?'':sucio?`<div class="card mxali" style="border-color:var(--gold)"><span>💾 <b>Tienes cambios sin guardar</b> en tu alineación.</span>${mxValida(mx.borr.j).ok?'<button type="button" class="btn pri" data-mx="alinear">Guardar</button>':'<button type="button" class="btn" data-mxtab="plan">Revisar</button>'}</div>`
+  const yoJ=(mxYo()||{jugadores:[]}).jugadores.map(p=>p.id),faltaG=['M','F'].filter(g=>!yoJ.some(i=>mxGen(i)===g));
+  const avisoAli=mxFin()?(blo||!faltaG.length?'':`<div class="card mxali" style="border-color:var(--red)"><span>⚠️ <b>Te falta ${faltaG.map(g=>GENF[g]).join(' y ')}.</b> Fíchalo en el mercado: si empieza el Finals así, ese hueco suma 0.</span>${mx.tab!=='merc'?'<button type="button" class="btn" data-mxtab="merc">Mercado</button>':''}</div>`):blo?'':sucio?`<div class="card mxali" style="border-color:var(--gold)"><span>💾 <b>Tienes cambios sin guardar</b> en tu alineación.</span>${mxValida(mx.borr.j).ok?'<button type="button" class="btn pri" data-mx="alinear">Guardar</button>':'<button type="button" class="btn" data-mxtab="plan">Revisar</button>'}</div>`
     :!vg.full?`<div class="card mxali" style="border-color:var(--red)"><span>⚠️ <b>Tu alineación está incompleta:</b> ${motivo}. Si empieza el torneo así, puntúas menos.</span>${mx.tab!=='plan'?'<button type="button" class="btn" data-mxtab="plan">Arreglar</button>':''}</div>`:'';
   const pj=(L.pujas||[]).reduce((a,p)=>a+(+p.cantidad),0),queda=yo.caja-pj;
   const puj=pj?`<button type="button" class="mxpuj" data-mxtab="merc"><span>🛒 En pujas <b style="color:var(--red)">−${mxM(pj)}</b></span><span>Si las ganas todas: <b style="color:${queda<0?'var(--red)':'var(--mint)'}">${mxM(queda)}</b></span></button>`:'';
@@ -1801,7 +1815,7 @@ function mxTabClas(){const L=mx.L,ts=mxTorneos();let sel=mx.tor;if(sel!=='total'
   return `${mxTorSel(ts,sel,'mxtor',true)}
   <div style="display:flex;justify-content:space-between;padding:0 12px" class="mxlbl"><span>Mánager</span><span>${sel==='total'?'Total':'Puntos en '+esc((tn||'').replace(/ 20\d\d$/,''))}</span></div>
   <div style="display:flex;flex-direction:column;gap:8px">${filas.map(f=>{const pos=1+new Set(filas.filter(g=>Math.round(g.pts)>Math.round(f.pts)).map(g=>Math.round(g.pts))).size;
-    return `<button type="button" class="mxrow${f.m.id===L.yo.id?' yo':''}" data-mxriv="${f.m.id}"><span class="n">${pos}</span>${mxAv(f.m.nombre,f.m.id)}<span class="tx"><b>${esc(f.m.nombre)}${f.m.id===L.yo.id?' (tú)':''}${f.m.id===L.liga.creador?' <span title="Creó la liga">👑</span>':''}</b><small>${f.m.jugadores.length} jugadores · ${mxM(f.m.valor)}</small></span><span class="pt">${sel==='total'?'':'+'}${Math.round(f.pts)}</span></button>`}).join('')}</div>
+    return `<button type="button" class="mxrow${f.m.id===L.yo.id?' yo':''}" data-mxriv="${f.m.id}"><span class="n">${pos}</span>${mxAv(f.m.nombre,f.m.id)}<span class="tx"><b>${esc(f.m.nombre)}${f.m.id===L.yo.id?' (tú)':''}${f.m.id===L.liga.creador?' <span title="Creó la liga">👑</span>':''}</b><small>${f.m.jugadores.length} jugador${f.m.jugadores.length===1?'':'es'} · ${mxM(f.m.valor)}</small></span><span class="pt">${sel==='total'?'':'+'}${Math.round(f.pts)}</span></button>`}).join('')}</div>
   ${!ts.length?`<p class="sub">Los puntos empiezan a contar cuando empiece el próximo torneo Premier. Las alineaciones se bloquean ese día.</p>`:''}`}
 function mxValida(j){const n={R:0,D:0,M:0,F:0};j.forEach(i=>{n[mxLado(i)]++;n[mxGen(i)]++});const X=mx.L.liga.genero==='X';
   /* ok: se puede guardar (también incompleta); full: las 4 posiciones cubiertas */
@@ -1809,6 +1823,7 @@ function mxValida(j){const n={R:0,D:0,M:0,F:0};j.forEach(i=>{n[mxLado(i)]++;n[mx
 function mxTabPlan(){const L=mx.L,yo=mxYo(),sub=mx.sub,blo=L.estado&&L.estado.bloqueado;
   const seg=`<div class="mxseg"><button type="button" data-mxsub="ali" aria-pressed="${sub==='ali'}">Alineación</button><button type="button" data-mxsub="pts" aria-pressed="${sub==='pts'}">Puntos</button></div>`;
   if(sub==='pts')return seg+mxPuntos();
+  if(mxFin())return seg+mxPlanFin();
   const j=mx.borr.j,banco=yo.jugadores.map(p=>p.id).filter(i=>!j.includes(i)),v=mxValida(j);
   const a=L.alineacion||{},cambio=JSON.stringify([a.capitan,...(a.jugadores||[]).filter(x=>x!==a.capitan)].filter(x=>x!=null))!==JSON.stringify(j);
   const req=`<div class="mxreq"><span class="${v.n.R===2?'':'mal'}">${v.n.R}/2 revés</span><span class="${v.n.D===2?'':'mal'}">${v.n.D}/2 drive</span>${v.X?`<span class="${v.n.M===2?'':'mal'}">${v.n.M}/2 chicos</span><span class="${v.n.F===2?'':'mal'}">${v.n.F}/2 chicas</span>`:''}</div>`;
@@ -1820,6 +1835,14 @@ function mxTabPlan(){const L=mx.L,yo=mxYo(),sub=mx.sub,blo=L.estado&&L.estado.bl
   <div class="mxlbl">Banquillo</div><div class="mxbench">${banco.map(i=>cromo(i,{cls:(mx.sel===i?'sel':'')+dest(i),l3:false})).join('')}${Array.from({length:huecos},()=>`<button type="button" class="cr vacio" data-mxtab="merc">+ Fichar</button>`).join('')}</div>
   ${blo?'':`<button type="button" class="btn pri" data-mx="alinear" style="align-self:stretch;padding:12px"${!v.ok||!cambio?' disabled':''}>${!cambio&&v.ok?'Alineación guardada ✓':'Guardar alineación'}</button>`}
   <p class="sub" style="font-size:12px">Para meter a un suplente, arrástralo con el dedo encima del titular de su misma posición (drive por drive, revés por revés), o tócalo y luego toca al titular. Toca un titular para ver sus puntos, venderlo o hacerlo Pala de Oro: el de arriba a la izquierda puntúa doble.</p>`}
+/* Plantilla del Finals: los dos juegan siempre; solo se elige la Pala de Oro */
+function mxPlanFin(){const L=mx.L,yo=mxYo(),blo=L.estado&&L.estado.bloqueado,cap=(L.alineacion||{}).capitan,ids=yo.jugadores.map(p=>p.id);
+  const hueco=g=>`<button type="button" class="cr vacio" data-mxtab="merc">+ Fichar ${GENF[g]}</button>`;
+  const slot=g=>{const id=ids.find(i=>mxGen(i)===g);return id!=null?cromo(id,{cls:id===cap?'cap':'',x2:id===cap}):hueco(g)};
+  return `<div class="mxlock">${blo?`<span>🔒 ${esc(L.estado.torneo_nombre||'Torneo')} en juego</span><span><b>Bloqueada</b></span>`:`<span>${(b=>b?`Se bloquea el <b>${b.txt}</b> (${esc(b.t.name.replace(/ 20\d\d$/,''))})`:'Se bloquea al empezar el Finals')(mxBloqueo())}</span>`}</div>
+  <div class="mxreq"><span class="${ids.some(i=>mxGen(i)==='M')?'':'mal'}">♂ 1 chico</span><span class="${ids.some(i=>mxGen(i)==='F')?'':'mal'}">♀ 1 chica</span></div>
+  <div class="mxpista fin"><div class="g">${slot('M')}<div class="red"></div>${slot('F')}</div></div>
+  <p class="sub" style="font-size:12px">🏆 Especial Finals: juegan siempre tus dos jugadores. Toca uno para hacerlo <b>Pala de Oro</b> (puntúa doble), venderlo o ver sus puntos. Si fichas a alguien del mismo sexo que uno tuyo, el tuyo se vende a la liga por su valor y vuelve al mercado.</p>`}
 function mxPuntos(){const L=mx.L,yo=L.yo.id,mias=L.fotos.filter(f=>f.user===yo),ts=mxTorneos().filter(t=>mias.some(f=>f.torneo===t.id));
   if(!ts.length)return `<div class="card"><b>Aún no hay puntos</b><p class="sub" style="margin-top:6px">Cuando empiece el próximo torneo Premier se congela tu alineación y aquí verás lo que suma cada jugador, partido a partido.</p></div>`;
   let sel=mx.ptor&&ts.some(t=>t.id===+mx.ptor)?+mx.ptor:ts[ts.length-1].id;const f=mias.find(x=>x.torneo===sel),t=ts.find(x=>x.id===sel);
@@ -1832,18 +1855,18 @@ function mxTabMerc(){const L=mx.L,yo=mxYo(),f=mx.filtro,X=L.liga.genero==='X';
   const ventas=L.miembros.filter(m=>m.id!==L.yo.id).flatMap(m=>m.jugadores.filter(p=>p.venta!=null).map(p=>({id:p.id,m,venta:p.venta})));
   const ok=id=>f==='todos'||f==='R'&&mxLado(id)==='R'||f==='D'&&mxLado(id)==='D'||f==='M'&&mxGen(id)==='M'||f==='F'&&mxGen(id)==='F';
   const mias=L.pujas.map(p=>({...p,cantidad:+p.cantidad}));
-  const fil=[['todos','Todos'],['R','Revés'],['D','Drive'],...(X?[['M','♂'],['F','♀']]:[])];
+  const fil=mxFin()?[['todos','Todos'],['M','♂ Chicos'],['F','♀ Chicas']]:[['todos','Todos'],['R','Revés'],['D','Drive'],...(X?[['M','♂'],['F','♀']]:[])];
   return `<div class="mxlock"><span>Cierra hoy a las ${horaDe(L.liga.cierre)}</span><span><b>${falta(L.liga.cierre)}</b></span></div>
   <div class="mxseg">${fil.map(([k,l])=>`<button type="button" data-mxfil="${k}" aria-pressed="${f===k}">${l}</button>`).join('')}</div>
   <div class="mxcards">${L.liga.mercado.filter(id=>ok(id)&&!mxDueño(id)).map(id=>cromo(id,{tag:(n=>{const m=mias.some(p=>p.jugador===id);return m?(n>1?`Tu puja · ${n} en total`:'Tu puja'):n?`🔨 ${n} puja${n>1?'s':''}`:''})(mxNP(id))})).join('')}${ventas.filter(v=>ok(v.id)).map(v=>cromo(v.id,{tag:'En venta'+(mxNP(v.id)?` · 🔨 ${mxNP(v.id)}`:'')})).join('')}</div>
   ${!L.liga.mercado.length?'<p class="sub">No quedan jugadores libres.</p>':''}
   <div class="mxlbl">Mis pujas</div>${mias.length?`<div style="display:flex;flex-direction:column;gap:8px">${mias.map(p=>`<button type="button" class="mxrow" data-mxj="${p.jugador}"><span class="tx"><b>${esc(mxNom(p.jugador))}</b><small>Tu puja: ${mxM(p.cantidad)}</small></span><span class="sub">Cambiar ›</span></button>`).join('')}</div>`:'<div class="card sub" style="text-align:center">Todavía no has pujado por nadie. Toca un cromo para pujar.</div>'}
-  <p class="sub">Plantilla ${yo.jugadores.length}/6 · ${6-yo.jugadores.length?`tienes <b style="color:var(--ink)">${6-yo.jugadores.length} hueco${6-yo.jugadores.length>1?'s':''}</b> para fichar`:'llena: para fichar tienes que vender antes'}. Las pujas son ciegas: ves cuántas pujas tiene cada jugador, pero no de cuánto. Gana la más alta al cerrar el mercado.</p>`}
+  ${mxFin()?`<p class="sub">🏆 Especial Finals: tu equipo es 1 chico + 1 chica y aquí están todos los jugadores del Finals que siguen libres. Si ganas a alguien del mismo sexo que uno tuyo, el tuyo se vende a la liga por su valor y vuelve al mercado. Las pujas son ciegas: gana la más alta al cerrar el mercado.</p>`:`<p class="sub">Plantilla ${yo.jugadores.length}/6 · ${6-yo.jugadores.length?`tienes <b style="color:var(--ink)">${6-yo.jugadores.length} hueco${6-yo.jugadores.length>1?'s':''}</b> para fichar`:'llena: para fichar tienes que vender antes'}. Las pujas son ciegas: ves cuántas pujas tiene cada jugador, pero no de cuánto. Gana la más alta al cerrar el mercado.</p>`}`}
 function mxActTxt(a){const j=a.jugador?`<b>${esc(mxNom(a.jugador))}</b>`:'',q=`<b>${esc(a.quien||'Alguien')}</b>`,o=a.otro?`<b>${esc(a.otro)}</b>`:'',c=a.cantidad!=null?mxM(a.cantidad):'';
   return {crea:['🏁',`${q} ha creado la liga`],entra:['👋',`${q} se ha unido y ha abierto su sobre`],ficha:['💰',`${q} ha fichado a ${j} por ${c}${o?' (era de '+o+')':''}`],
     vende:['🏷️',o?`${q} ha vendido a ${j} a ${o} por ${c}`:`${q} ha vendido a ${j} por ${c}`],clausula:['💥',`${q} ha pagado la cláusula de ${j} (${c}) a ${o}`],blinda:['🛡️',`${q} ha blindado a ${j} hasta ${c}`],
     traspaso:['🤝',`${q} ha traspasado a ${j} a ${o} por ${c}`],cambio:['🔁',`${q} recibe a ${j} a cambio de un jugador fuera del top 100`],
-    echa:['🚪',`${q} ha echado a ${o} de la liga`],sale:['👋',`${q} se ha ido de la liga`]}[a.tipo]||['•',a.tipo]}
+    echa:['🚪',`${q} ha echado a ${o} de la liga`],sale:['👋',`${q} se ha ido de la liga`],finals:['🏆','Empieza el Finals: equipos nuevos y clasificación desde cero']}[a.tipo]||['•',a.tipo]}
 function hace(ts){const s=(Date.now()-new Date(ts))/1000;return s<3600?`hace ${Math.max(1,Math.round(s/60))} min`:s<86400?`hace ${Math.round(s/3600)} h`:s<172800?'ayer':fd(new Date(ts).toISOString().slice(0,10))}
 /* ---------- Chat: el de la liga (todos) y los privados (dos mánagers de la liga) ---------- */
 mx.chat={v:'liga',datos:null,lista:null,sel:null,carga:0};
@@ -1955,10 +1978,11 @@ function mxEstadoJ(id){const L=mx.L,d=mxDueño(id),r=d&&mxReg(id);
   if(d)return d.id===L.yo.id?{t:'Tuyo',c:'var(--mint)',k:'mio'}:r&&r.venta!=null?{t:`De ${d.nombre} · en venta (${mxM(r.venta)})`,c:'var(--cyan)',k:'venta'}:{t:`De ${d.nombre}`,c:'var(--muted)',k:'dueño'};
   if((L.liga.mercado||[]).includes(id))return{t:'En el mercado hoy',c:'var(--gold)',k:'mercado'};
   const j=mx.J[id],grande=L.miembros.length>16;
+  if(mxFin())return j&&j.finals?{t:'Libre · en el mercado',c:'var(--ink)',k:'libre'}:{t:'No juega el Finals',c:'var(--muted)',k:'no'};
   if(j&&(grande||(j.rank&&j.rank<=100)))return{t:'Libre · puede salir en el mercado',c:'var(--ink)',k:'libre'};
   return{t:'No fichable en esta liga (fuera del top 100)',c:'var(--muted)',k:'no'}}
 function mxBuscarRes(){const L=mx.L,q=norm((mx.bq||'').trim()),g=L.liga.genero;
-  let ids=Object.keys(mx.J).map(Number).filter(i=>P[i]&&mx.J[i].lado&&(g==='X'||mx.J[i].genero===g));
+  let ids=Object.keys(mx.J).map(Number).filter(i=>P[i]&&mx.J[i].lado&&(g==='X'||mx.J[i].genero===g)&&(!mxFin()||mx.J[i].finals));
   if(mx.bfil==='seg')ids=ids.filter(mxSigo);
   if(q)ids=ids.filter(i=>norm(P[i].name).includes(q)||norm(P[i].sn||'').includes(q));
   if(mx.bfil==='libre')ids=ids.filter(i=>['libre','mercado','venta'].includes(mxEstadoJ(i).k));
@@ -1972,6 +1996,13 @@ function mxHojaHtml(h){const L=mx.L,id=h.id;
     <input id="mxbq" class="mxnum" style="font-size:16px" type="search" placeholder="Nombre del jugador" autocomplete="off" value="${esc(mx.bq||'')}">
     <div class="mxseg"><button type="button" data-mx="bfil" data-f="" aria-pressed="${!mx.bfil}">Todos</button><button type="button" data-mx="bfil" data-f="seg" aria-pressed="${mx.bfil==='seg'}">⭐ Seguidos (${(L.seguidos||[]).length})</button><button type="button" data-mx="bfil" data-f="libre" aria-pressed="${mx.bfil==='libre'}">Libres</button></div>
     <div id="mxbres" style="display:flex;flex-direction:column;gap:8px">${mxBuscarRes()}</div>`;
+  if(h.tipo==='reglas'&&mxFin())return `<h3>Cómo puntúa · Finals</h3><p class="sub" style="font-size:13px">8 parejas por categoría: cuartos, semis y final. Juegan siempre tus dos jugadores.</p><table class="st8"><tbody>
+    <tr><td>🏆 Gana en cuartos · semis · final</td><td></td><td>+6 · +10 · +15</td></tr>
+    <tr><td>🎾 Cada set ganado</td><td></td><td>+2</td></tr><tr><td>🧱 Gana 2-0 sin ceder set</td><td></td><td>+1</td></tr><tr><td>🍩 Set ganado 6-0</td><td></td><td>+2</td></tr>
+    <tr><td>⚡ Sorpresa: gana a mejor Elo</td><td></td><td>+3 / +6</td></tr><tr class="z"><td>❌ Cae en cuartos</td><td></td><td>0</td></tr><tr class="neg"><td>🕳️ Set perdido 0-6</td><td></td><td>−1</td></tr>
+    <tr class="z"><td>Se retira o no juega</td><td></td><td>0</td></tr><tr><td><b>Pala de Oro</b></td><td></td><td style="color:var(--gold)">×2</td></tr></tbody></table>
+    <p class="sub">El campeón suma como mínimo 6 + 10 + 15 = 31 más sus sets. Al caer en cuartos no se resta nada: un set ganado ya suma 2.</p>
+    <button type="button" class="btn" data-mx="guia" style="align-self:center">🧭 Ver la guía del fantasy</button>`;
   if(h.tipo==='reglas')return `<h3>Cómo puntúa</h3><table class="st8"><tbody>
     <tr><td>🎟️ Gana un partido de previa</td><td></td><td>+2</td></tr><tr><td>🏆 Gana un partido hasta octavos</td><td></td><td>+3</td></tr><tr><td>🏆 Gana en cuartos · semis · final</td><td></td><td>+5 · +8 · +12</td></tr><tr><td>👑 Campeón del torneo</td><td></td><td>+5</td></tr>
     <tr><td>🎾 Cada set ganado</td><td></td><td>+1</td></tr><tr><td>🧱 Gana 2-0 sin ceder set</td><td></td><td>+1</td></tr><tr><td>🍩 Set ganado 6-0</td><td></td><td>+2</td></tr>
@@ -1993,15 +2024,16 @@ function mxHojaHtml(h){const L=mx.L,id=h.id;
   if(h.tipo==='pts')return `${mxCab(id)}${mxTabla(id,h.tor,h.cap)}`;
   if(mio){const enAli=mx.borr.j.includes(id);
     return `${mxCab(id,`<span>Pagaste: ${mxM(reg.precio)}</span>${cl?`<span>Cláusula: <b style="color:var(--ink)">${mxM(reg.clausula)}</b></span>`:''}${reg.venta!=null?`<span style="color:var(--cyan)">En venta · mínimo ${mxM(reg.venta)}</span>`:''}`)}
-    ${!blo?`<div class="mxtwo"><button type="button" class="btn" data-mx="mover">🔁 Cambiar de sitio</button><button type="button" class="btn" data-mx="capitan">${enAli&&mx.borr.j[0]===id?'🏆 Ya es Pala de Oro':'🏆 Pala de Oro'}</button></div>`:''}${mxFicha(id,h)}
+    ${blo?'':mxFin()?`<button type="button" class="btn${(L.alineacion||{}).capitan===id?' ok':''}" data-mx="capitan" style="align-self:stretch"${(L.alineacion||{}).capitan===id?' disabled':''}>${(L.alineacion||{}).capitan===id?'🏆 Es tu Pala de Oro (×2)':'🏆 Hacerlo Pala de Oro (×2)'}</button>`:`<div class="mxtwo"><button type="button" class="btn" data-mx="mover">🔁 Cambiar de sitio</button><button type="button" class="btn" data-mx="capitan">${enAli&&mx.borr.j[0]===id?'🏆 Ya es Pala de Oro':'🏆 Pala de Oro'}</button></div>`}${mxFicha(id,h)}
     ${cl?`<div class="mxlbl">🛡️ Blindar cláusula</div><div class="mxtwo"><input id="mxbl" class="mxnum" type="number" min="0.5" step="0.5" inputmode="decimal" placeholder="M a invertir" aria-label="Millones para blindar"><button type="button" class="btn gold" data-mx="blindar">Blindar</button></div><p class="sub" style="font-size:12px">Cada 1 M sube la cláusula 2 M, hasta ${mxM(Math.round(mxVal(id)*1.5*10)/10)}.</p>`:''}
     <div class="mxlbl">Vender</div>${(o=>o?`<div class="card" style="border-color:var(--pelota);display:flex;flex-direction:column;gap:8px"><span>🏷️ <b>La liga te ofrece ${mxM(o.cantidad)}</b> por ${esc(mxNom(id))} <span class="sub">· caduca en ${falta(L.liga.cierre)}</span></span><div class="mxtwo"><button type="button" class="btn ok" data-mx="aceptar" data-of="${o.id}">✓ Aceptar</button><button type="button" class="btn no" data-mx="rechazar" data-of="${o.id}">✕ Rechazar</button></div></div>`:'')(mxPend().find(o=>o.de==null&&o.jugador===id))}${reg.venta!=null?`<button type="button" class="btn" data-mx="quitarventa">Quitar de la venta</button><p class="sub" style="font-size:12px">Está en venta: los mánagers pueden pujar y, cada día al cerrar el mercado, la liga te hace una oferta (su valor ± 10 %) que aceptas o rechazas.</p>`:`<div class="mxtwo"><input id="mxmin" class="mxnum" type="number" min="${mxVal(id)}" step="0.5" inputmode="decimal" value="${mxVal(id)}" aria-label="Precio mínimo"><button type="button" class="btn azul" data-mx="ponerventa">Poner en venta</button></div>`}
     <button type="button" class="btn rojo" data-mx="venderya" style="align-self:stretch">Vender ya · ${mxM(mxVal(id))}</button>`}
-  if(dueño){const prot=new Date(reg.protegido)>new Date(),hoy=L.yo.clausulazo_hoy,venga=(L.venganza||[]).includes(id),lleno=yo.jugadores.length>=6,faltan=reg.clausula-L.yo.caja;
+  if(dueño){const prot=new Date(reg.protegido)>new Date(),hoy=L.yo.clausulazo_hoy,venga=(L.venganza||[]).includes(id),fin=mxFin(),sale=fin?mxMismo(id):undefined,lleno=!fin&&yo.jugadores.length>=6,faltan=reg.clausula-L.yo.caja-(sale!=null?mxVal(sale):0);
     const motivo=!cl?'':blo?'Torneo en juego':prot?'Protegido hasta '+new Date(reg.protegido).toLocaleString(LOC,{day:'numeric',month:'numeric',hour:'2-digit',minute:'2-digit'}):hoy?'Ya hiciste un clausulazo hoy':venga?'Te lo quitaron hace poco':lleno?'No tienes hueco':faltan>0?'Te faltan '+mxM(faltan):'';
     return `${mxCab(id,`<span>Dueño: <b style="color:var(--ink)">${esc(dueño.nombre)}</b></span>${cl?`<span>Cláusula: <b style="color:var(--ink)">${mxM(reg.clausula)}</b></span>`:''}${reg.venta!=null?`<span style="color:var(--cyan)">En venta · mínimo ${mxM(reg.venta)}</span>`:''}`)}
     ${reg.venta!=null?mxPujaHtml(id,Math.max(mxVal(id),+reg.venta)):''}
     ${cl?`<button type="button" class="btn gold" data-mx="clausula" style="align-self:stretch;white-space:nowrap"${motivo?' disabled':''}>${motivo?esc(motivo):'💥 Pagar cláusula · '+mxM(reg.clausula)}</button>`:''}
+    ${cl&&sale!=null?`<p class="sub" style="font-size:12px;color:var(--gold)">🔁 Si pagas su cláusula, <b>${esc(mxNom(sale))}</b> se vende a la liga por ${mxM(mxVal(sale))} y vuelve al mercado.</p>`:''}
     ${mxOfertaHtml(id,dueño,blo)}${mxSigueBtn(id)}${mxFicha(id,h)}`}
   if(!(L.liga.mercado||[]).includes(id)){const e=mxEstadoJ(id);return `${mxCab(id,`<span style="color:${e.c}">${esc(e.t)}</span>`)}${e.k==='libre'?'<p class="sub" style="font-size:13px">Hoy no está en el mercado. Cada día salen 8 jugadores libres al azar.</p>':''}${mxSigueBtn(id)}${mxFicha(id,h)}`}
   return `${mxCab(id)}${mxPujaHtml(id,mxVal(id))}${mxSigueBtn(id)}${mxFicha(id,h)}`}
@@ -2012,11 +2044,12 @@ function mxOfertaHtml(id,dueño,blo){const mia=(mx.L.ofertas||[]).find(o=>o.de==
   <p class="sub" style="font-size:12px">Le llega a su Vestuario y tiene 48 h para aceptarla. Vale aunque el jugador esté protegido. Si la acepta, pagas al momento.</p>`}
 const mxNP=id=>+(((mx.L&&mx.L.npujas)||{})[id]||0);
 const mxNPtxt=id=>{const n=mxNP(id);return n?`🔨 ${n} mánager${n>1?'s han':' ha'} pujado por él${mx.L.pujas.some(p=>p.jugador===id)?' (contándote a ti)':''}`:'🔨 Nadie ha pujado todavía'};
-function mxPujaHtml(id,min){const L=mx.L,yo=mxYo(),mia=L.pujas.find(p=>p.jugador===id),tope=L.yo.caja+0.2*yo.valor,lleno=yo.jugadores.length>=6;
+function mxPujaHtml(id,min){const L=mx.L,yo=mxYo(),mia=L.pujas.find(p=>p.jugador===id),fin=mxFin(),sale=fin?mxMismo(id):undefined,tope=L.yo.caja+0.2*yo.valor+(sale!=null?mxVal(sale):0),lleno=!fin&&yo.jugadores.length>=6;
   if(lleno)return `<p class="sub" style="font-weight:600">${mxNPtxt(id)}</p><div class="card" style="border-color:var(--gold)"><b>Plantilla llena (6/6)</b><p class="sub" style="margin-top:4px">Para pujar necesitas un hueco: vende antes a alguien desde tu plantilla. Ponerlo en venta no cuenta.</p></div>`;
   return `<p class="sub" style="font-weight:600">${mxNPtxt(id)}</p><div class="mxlbl">${mia?'Tu puja':'Pujar'} · mínimo ${mxM(min)}</div><div class="mxtwo"><input id="mxpuja" class="mxnum" type="number" min="${min}" step="0.5" inputmode="decimal" value="${mia?+mia.cantidad:min}" aria-label="Tu puja en millones"><button type="button" class="btn pri" data-mx="pujar" style="align-self:stretch">${mia?'Cambiar puja':'Pujar'}</button></div>
   <p class="sub" style="font-size:12px">${(o=>{const q=o-(mia?+mia.cantidad:min);return `Contando tus otras pujas, si las ganas todas te quedarían <b id="mxqd" data-base="${o}" style="color:${q<0?'var(--red)':'var(--ink)'}">${mxM(q)}</b>.`})(L.yo.caja-L.pujas.filter(p=>p.jugador!==id).reduce((a,p)=>a+(+p.cantidad),0))}</p>
-  <p class="sub" style="font-size:12px">Puedes pujar hasta ${mxM(tope)} (tu caja + 20 % de tu plantilla). Nadie ve tu puja. Si la ganas y te quedas en negativo, tendrás que vender antes del torneo o no puntuarás.</p>${mia?'<button type="button" class="btn no" data-mx="retirar">Retirar puja</button>':''}`}
+  ${sale!=null?`<p class="sub" style="font-size:12px;color:var(--gold)">🔁 Si lo ganas, <b>${esc(mxNom(sale))}</b> se vende a la liga por ${mxM(mxVal(sale))} y vuelve al mercado.</p>`:''}
+  <p class="sub" style="font-size:12px">Puedes pujar hasta ${mxM(tope)} (tu caja + 20 % de tu plantilla${sale!=null?' + lo que te dan por '+esc(mxNom(sale)):''}). Nadie ve tu puja. Si la ganas y te quedas en negativo, tendrás que vender antes del torneo o no puntuarás.</p>${mia?'<button type="button" class="btn no" data-mx="retirar">Retirar puja</button>':''}`}
 
 /* Avisos al móvil del fantasy: OneSignal identifica el móvil con el id del mánager y Supabase los manda */
 const mxPushOn=()=>{try{return localStorage.getItem('vibora-fxpush')==='1'}catch(e){return false}};
@@ -2036,7 +2069,15 @@ function mxPushCard(){if(!PUSH_APP)return '';const on=mxPushOn();
   return `<div class="card" style="display:flex;align-items:center;gap:12px;${on?'':'border-color:#d9e021'}"><span style="font-size:24px">🔔</span><div style="flex:1;min-width:0"><b>Avisos del fantasy</b><p class="sub" style="font-size:12.5px;margin-top:2px">${on?'Activados: pujas, ofertas, cláusulas, cierre del mercado y bloqueo.':'Que te avise si ganas una puja, te hacen una oferta o cierra el mercado.'}</p></div><button type="button" class="btn${on?'':' pri'}" data-mx="push">${on?'Desactivar':'Activar'}</button></div>`}
 
 /* Guía de la primera vez: ilumina cada parte de la liga con una explicación corta */
-function mxGuiaPasos(){const L=mx.L,X=L.liga.genero==='X';return [
+function mxGuiaPasos(){const L=mx.L,X=L.liga.genero==='X';if(mxFin())return [
+  {t:'🏆 Especial Finals',x:`En «${esc(L.liga.nombre)}» se juega el Finals de Barcelona con los 32 mejores: 16 chicos y 16 chicas. Te lo explico en un minuto.`},
+  {sel:'.mxcaja',t:'💰 Tu dinero',x:'Jugador del sobre + caja = lo mismo para todos. Si te ha tocado un crack, tienes menos caja; si no, más para pujar.'},
+  {sel:'.mxpista',tab:'plan',t:'🎾 1 chico + 1 chica',x:'Tu equipo son dos jugadores y juegan siempre los dos. Toca uno para hacerlo Pala de Oro: puntúa doble.'},
+  {sel:'[data-mxtab=merc]',tab:'merc',t:'🛒 Pelea por el otro',x:`En el mercado están todos los jugadores del Finals que siguen libres. Pujas a ciegas y gana la más alta al cierre (hoy a las ${horaDe(L.liga.cierre)}). Si ganas a uno del mismo sexo que el tuyo, el tuyo se vende a la liga y vuelve al mercado.`},
+  {sel:'[data-mxtab=clas]',tab:'clas',t:'🏆 La clasificación',x:`Empieza de cero para el Finals. Toca a un mánager para ver su equipo y hacerle una oferta${L.liga.clausulas?' o pagar una cláusula 💥 (el tuyo del mismo sexo se vende)':''}.`},
+  {sel:'[data-mx=reglas]',t:'ⓘ Cómo puntúa',x:'El Finals es cuartos, semis y final: aquí tienes su tabla de puntos.'},
+  {t:'¡A jugar! 🔥',x:'Abre el mercado y ficha lo que te falta antes de que empiece el Finals.'}];
+  return [
   {t:'¡Bienvenido a tu liga! 🐍',x:`Te enseño en un minuto cómo funciona «${esc(L.liga.nombre)}». Puedes saltarte la guía cuando quieras.`},
   {sel:'.mxcaja',t:'💰 Tu dinero',x:'Lo que tienes para fichar. Entre tu caja y lo que valen tus jugadores empezáis todos con lo mismo. Si te quedas en negativo cuando empieza un torneo, no puntúas.'},
   {sel:'[data-mxtab=plan]',tab:'plan',t:'🎾 Tu plantilla',x:`Hasta 6 jugadores. Alineas 4 en la pista: 2 de revés y 2 de drive${X?', y 2 chicos y 2 chicas':''}. El de arriba a la izquierda es tu Pala de Oro y puntúa doble. Toca un jugador para ver sus puntos, venderlo o cambiarlo de sitio.`},
@@ -2070,21 +2111,21 @@ addEventListener('resize',()=>{if(mxG)mxGuiaPintar()});
 document.addEventListener('keydown',e=>{if(mxG&&e.key==='Escape')mxGuiaFin()});
 
 /* Sobre */
-function mxSobre(){if(document.getElementById('mxpack'))return;const L=mx.L,s=(L.yo.sobre||[]).slice(0,4);if(s.length<4)return;
+function mxSobre(){if(document.getElementById('mxpack'))return;const L=mx.L,fin=mxFin(),s=(L.yo.sobre||[]).slice(0,fin?1:4);if(s.length<(fin?1:4))return;
   const d=document.createElement('div');d.id='mxpack';d.setAttribute('role','dialog');d.setAttribute('aria-label','Tu sobre');
   d.innerHTML=`<canvas aria-hidden="true"></canvas><div class="flash"></div><div class="tierpop">¡Élite!</div><button type="button" class="skip" data-pk="saltar">Saltar</button>
   <h2>Tu equipo en «${esc(L.liga.nombre)}»</h2><p class="sub" id="pksub">Toca el sobre para abrirlo</p>
-  <button type="button" class="pack" data-pk="abrir" aria-label="Abrir sobre"><img src="icon-192.png" alt=""><b>Víbora</b><small>${esc(L.liga.nombre)} · 4 jugadores</small></button>
-  <div class="pkc" hidden>${s.map((id,k)=>`<div class="flip${mxTier(id)==='elite'?' star':''}"><div class="rot"><div class="bk"></div>${cromo(id,{l3:false})}</div></div>`).join('')}</div>
-  <div id="pksum" hidden style="width:100%;max-width:280px;display:flex;flex-direction:column;gap:8px"><div class="mxlock"><span>Valor de tu equipo</span><b style="color:var(--ink)">${mxM(s.reduce((a,i)=>a+mxVal(i),0))}</b></div><div class="mxlock"><span>Caja para el mercado</span><b style="color:var(--mint)">${mxM(L.yo.caja)}</b></div>${L.yo.caja>100.05?`<p class="sub" style="font-size:12px;margin:0">Incluye ${mxM(L.yo.caja-100)} extra porque tu sobre vale menos de 45 M: úsalos en el mercado.</p>`:''}<button type="button" class="btn pri" data-pk="fin" style="align-self:stretch;padding:12px">Ir a mi plantilla</button></div>`;
+  <button type="button" class="pack" data-pk="abrir" aria-label="Abrir sobre"><img src="icon-192.png" alt=""><b>Víbora</b><small>${esc(L.liga.nombre)} · ${fin?'🏆 Especial Finals':'4 jugadores'}</small></button>
+  <div class="pkc${s.length===1?' uno':''}" hidden>${s.map((id,k)=>`<div class="flip${mxTier(id)==='elite'?' star':''}"><div class="rot"><div class="bk"></div>${cromo(id,{l3:false})}</div></div>`).join('')}</div>
+  <div id="pksum" hidden style="width:100%;max-width:280px;display:flex;flex-direction:column;gap:8px"><div class="mxlock"><span>Valor de tu equipo</span><b style="color:var(--ink)">${mxM(s.reduce((a,i)=>a+mxVal(i),0))}</b></div><div class="mxlock"><span>Caja para el mercado</span><b style="color:var(--mint)">${mxM(L.yo.caja)}</b></div>${fin?`<p class="sub" style="font-size:12px;margin:0">Jugador + caja = ${mxM(+L.liga.patrimonio||120)} para todos: cuanto mejor es tu jugador, menos caja. Ahora pelea en el mercado por ${s[0]!=null&&mxGen(s[0])==='M'?'tu chica':'tu chico'}.</p>`:L.yo.caja>100.05?`<p class="sub" style="font-size:12px;margin:0">Incluye ${mxM(L.yo.caja-100)} extra porque tu sobre vale menos de 45 M: úsalos en el mercado.</p>`:''}<button type="button" class="btn pri" data-pk="fin" style="align-self:stretch;padding:12px">Ir a mi plantilla</button></div>`;
   document.body.appendChild(d)}
 async function mxAbrirSobre(){const d=document.getElementById('mxpack');if(!d||d.dataset.on)return;d.dataset.on=1;const red=matchMedia('(prefers-reduced-motion: reduce)').matches,w=ms=>new Promise(r=>setTimeout(r,red?0:ms));
-  const ids=(mx.L.yo.sobre||[]).slice(0,4),pk=d.querySelector('.pack'),sub=d.querySelector('#pksub');pk.classList.add('shake');sub.textContent='…';await w(700);
+  const ids=(mx.L.yo.sobre||[]).slice(0,mxFin()?1:4),pk=d.querySelector('.pack'),sub=d.querySelector('#pksub');pk.classList.add('shake');sub.textContent='…';await w(700);
   pk.classList.add('boom');d.querySelector('.flash').classList.add('go');try{navigator.vibrate&&navigator.vibrate([30,40,60])}catch(e){}await w(420);pk.hidden=true;
   const c=d.querySelector('.pkc');c.hidden=false;const el=[...c.children];for(const e of el){e.classList.add('in');await w(120)}
-  for(let k=0;k<el.length;k++){const t=mxTier(ids[k]);if(k===3){sub.textContent='Y la última…';el[k].classList.add('tense');await w(1100);el[k].classList.remove('tense')}
+  for(let k=0;k<el.length;k++){const t=mxTier(ids[k]);if(k===el.length-1){sub.textContent=el.length>1?'Y la última…':'Tu jugador del Finals…';el[k].classList.add('tense');await w(1100);el[k].classList.remove('tense')}
     el[k].classList.add('on');sub.textContent=TIERN[t]+' · '+mxNom(ids[k]);
-    if(t==='elite'){await w(350);d.querySelector('.tierpop').classList.add('go');mxConfeti(d);try{navigator.vibrate&&navigator.vibrate([60,40,120])}catch(e){}await w(1300)}else await w(k===3?900:750)}
+    if(t==='elite'){await w(350);d.querySelector('.tierpop').classList.add('go');mxConfeti(d);try{navigator.vibrate&&navigator.vibrate([60,40,120])}catch(e){}await w(1300)}else await w(k===el.length-1?900:750)}
   sub.textContent='¡Este es tu equipo!';d.querySelector('#pksum').hidden=false}
 function mxConfeti(d){if(matchMedia('(prefers-reduced-motion: reduce)').matches)return;const c=d.querySelector('canvas'),r=c.getBoundingClientRect();c.width=r.width;c.height=r.height;const g=c.getContext('2d');
   const col=['#3dd6f5','#9b6bff','#ffc53d','#3ddc97','#d9e021','#fff'],P2=Array.from({length:140},()=>({x:r.width/2,y:r.height*.42,vx:(Math.random()-.5)*10,vy:-Math.random()*10-3,w:4+Math.random()*4,c:col[Math.random()*6|0],a:Math.random()*6}));
@@ -2168,6 +2209,7 @@ async function mxAccion(a,x){const L=mx.L,h=mx.hoja,id=h&&h.id;
     if(navigator.share)navigator.share({text:txt}).catch(()=>{});else location.href='https://wa.me/?text='+encodeURIComponent(txt);return}
   if(a==='alinear'){const j=mx.borr.j;if(await mxRpc('m_alinear',{p_liga:mx.liga,p_jugadores:j,p_capitan:j[0]},'Alineación guardada ✓'))await mxRecargar();return}
   if(a==='mover'){mx.sel=id;mx.hoja=null;mx.tab='plan';mx.sub='ali';rerender();toast('Toca el jugador o el hueco con el que quieres cambiarlo');return}
+  if(a==='capitan'&&mxFin()){if(await mxRpc('m_alinear',{p_liga:mx.liga,p_jugadores:mxYo().jugadores.map(p=>p.id),p_capitan:id},'🏆 '+mxNom(id)+' es tu Pala de Oro')){mx.hoja=null;await mxRecargar()}return}
   if(a==='capitan'){const j=mx.borr.j.filter(i=>i!==id);if(mx.borr.j.includes(id)||j.length<4){mx.borr.j=[id,...j].slice(0,4)}else{mx.borr.j=[id,...j.slice(0,3)]}mx.hoja=null;mx.sub='ali';mx.tab='plan';rerender();toast('Ahora pulsa «Guardar alineación»');return}
   if(a==='pujar'){const v=numDe('mxpuja');if(!(v>0))return toast('Escribe cuántos millones pujas');if(await mxRpc('m_pujar',{p_liga:mx.liga,p_jugador:id,p_cantidad:v},'Puja hecha: '+mxM(v))){mx.hoja=null;await mxRecargar()}return}
   if(a==='retirar'){if(await mxRpc('m_retirar_puja',{p_liga:mx.liga,p_jugador:id},'Puja retirada')){mx.hoja=null;await mxRecargar()}return}
@@ -2187,7 +2229,7 @@ async function mxAccion(a,x){const L=mx.L,h=mx.hoja,id=h&&h.id;
     if(await mxRpc('m_salir',{p_liga:mx.liga},'Has salido de la liga')){mx.vista='inicio';mx.L=null;mx.liga=null;try{localStorage.removeItem('vibora-liga')}catch(e){}await mxLigas();rerender()}return}
   if(a==='clausula'){const reg=mxReg(id);if(!confirm(`¿Pagar ${mxM(reg.clausula)} y quedarte a ${mxNom(id)} ahora mismo?`))return;const r=await mxRpc('m_pagar_clausula',{p_liga:mx.liga,p_jugador:id});if(r){toast('💥 ¡Clausulazo! '+mxNom(id)+' es tuyo');mx.hoja=null;await mxRecargar()}return}}
 function mxTocar(id){const L=mx.L;if(!L)return;
-  if(mx.tab==='plan'&&mx.sub==='ali'&&mxMio(id)&&!(L.estado&&L.estado.bloqueado)){const j=mx.borr.j,s=mx.sel;
+  if(mx.tab==='plan'&&!mxFin()&&mx.sub==='ali'&&mxMio(id)&&!(L.estado&&L.estado.bloqueado)){const j=mx.borr.j,s=mx.sel;
     if(s==null){if(!j.includes(id)){mx.sel=id;rerender();toast(`Toca el ${mxLado(id)==='D'?'drive':'revés'} titular por el que quieres cambiarlo`);return}mxHoja({tipo:'jug',id});return}
     if(s===id){mx.sel=null;if(!j.includes(id))mxHoja({tipo:'jug',id});else rerender();return}
     const a=j.indexOf(s),b=j.indexOf(id);
@@ -2199,7 +2241,7 @@ function mxTocar(id){const L=mx.L;if(!L)return;
 /* Arrastrar cromos con el dedo en la alineación: se coge un jugador y se suelta encima de otro (o de un hueco) para cambiarlos.
    Mismas reglas que con toques: suplente por titular solo drive por drive y revés por revés. */
 let crDrag=null,mxNoClick=0;
-function crDragOk(){const L=mx.L;return L&&mx.vista==='liga'&&mx.tab==='plan'&&mx.sub==='ali'&&!(L.estado&&L.estado.bloqueado)}
+function crDragOk(){const L=mx.L;return L&&!mxFin()&&mx.vista==='liga'&&mx.tab==='plan'&&mx.sub==='ali'&&!(L.estado&&L.estado.bloqueado)}
 function mxDest(id){const j=mx.borr.j;document.querySelectorAll('.mxpista .cr[data-mxj],.mxbench .cr[data-mxj],.mxpista .cr.vacio').forEach(el=>{
   const o=+el.dataset.mxj;const ok=el.classList.contains('vacio')?!j.includes(id):o!==id&&(j.includes(id)&&j.includes(o)||j.includes(id)!==j.includes(o)&&mxLado(id)===mxLado(o));el.classList.toggle('dest',ok)})}
 document.addEventListener('pointerdown',e=>{if(e.button>0||!crDragOk())return;const c=e.target.closest('.mxpista .cr[data-mxj],.mxbench .cr[data-mxj]');if(!c)return;
