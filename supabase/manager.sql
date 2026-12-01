@@ -277,6 +277,7 @@ language sql immutable as $$
     when 'fin_patrimonio' then 120  -- Finals: valor del jugador del sobre + caja al entrar
     when 'fin_plantilla'  then 2    -- Finals: 1 chico + 1 chica
     when 'fin_miembros'   then 15   -- Finals: mánagers por liga (32 jugadores: 30 en equipos y 2 libres)
+    when 'fin_mercado'    then 3    -- Finals: chicos (y chicas) que salen cada día al mercado
     when 'fin_proteccion' then 2    -- Finals: días sin poder pagar su cláusula tras ficharlo (o tras el sobre)
     when 'fin_margen_h'   then 24   -- Finals: los clausulazos cierran estas horas antes del bloqueo (margen para fichar otro)
   end
@@ -389,9 +390,17 @@ $$;
 -- Nuevo mercado: 8 jugadores libres al azar (en el Finals, todos los libres)
 create or replace function public.m_nuevo_mercado(p_liga uuid) returns void
 language sql security definer set search_path = public as $$
-  update m_ligas set mercado = coalesce((
-    select array_agg(id) from (select id from m_libres(p_liga)
-                               order by random() limit case when m_fin(p_liga) then 100 else m_cfg('mercado')::int end) x), '{}')
+  update m_ligas set mercado = case when m_fin(p_liga) then
+    -- Finals: cada día unos pocos chicos y chicas al azar (y siguen los que ya tienen pujas, para no anularlas)
+    coalesce((select array_agg(id) from (
+      (select l.id from m_libres(p_liga) l join m_jugadores j on j.id = l.id where j.genero = 'M' order by random() limit m_cfg('fin_mercado')::int)
+      union
+      (select l.id from m_libres(p_liga) l join m_jugadores j on j.id = l.id where j.genero = 'F' order by random() limit m_cfg('fin_mercado')::int)
+      union
+      select distinct pu.jugador from m_pujas pu where pu.liga = p_liga
+        and not exists (select 1 from m_plantilla p where p.liga = p_liga and p.jugador = pu.jugador)) x), '{}')
+  else coalesce((
+    select array_agg(id) from (select id from m_libres(p_liga) order by random() limit m_cfg('mercado')::int) x), '{}') end
   where id = p_liga
 $$;
 
