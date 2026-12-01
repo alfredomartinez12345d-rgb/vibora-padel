@@ -277,6 +277,7 @@ language sql immutable as $$
     when 'fin_plantilla'  then 2    -- Finals: 1 chico + 1 chica
     when 'fin_miembros'   then 15   -- Finals: mánagers por liga (32 jugadores: 30 en equipos y 2 libres)
     when 'fin_proteccion' then 2    -- Finals: días sin poder pagar su cláusula tras ficharlo (o tras el sobre)
+    when 'fin_margen_h'   then 24   -- Finals: los clausulazos cierran estas horas antes del bloqueo (margen para fichar otro)
   end
 $$;
 
@@ -1120,6 +1121,10 @@ begin
   select * into l from m_ligas where id = p_liga;
   if not l.clausulas then raise exception 'Esta liga no tiene clausulazos.'; end if;
   if m_bloqueado() then raise exception 'Durante el torneo no se pueden pagar cláusulas.'; end if;
+  -- Finals: nada de clausulazos a última hora; el que se queda sin jugador tiene al menos un cierre de mercado para fichar otro
+  if fin and now() >= (select proximo_bloqueo from m_estado where id = 1) - make_interval(hours => m_cfg('fin_margen_h')::int) then
+    raise exception 'Los clausulazos cerraron % h antes del torneo, para que nadie se quede sin margen para fichar.', m_cfg('fin_margen_h')::int;
+  end if;
   select * into pl from m_plantilla where liga = p_liga and jugador = p_jugador for update;
   if pl.jugador is null then raise exception 'Ese jugador no tiene dueño: búscalo en el mercado.'; end if;
   if pl.user_id = auth.uid() then raise exception 'Ese jugador ya es tuyo.'; end if;

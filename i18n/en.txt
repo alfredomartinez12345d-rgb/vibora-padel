@@ -1009,3 +1009,7 @@ re: ^🏆 (.+) es tu Pala de Oro$ => 🏆 $1 is your Golden Racket
 Elige tu Pala de Oro entre tus jugadores. => Choose your Golden Racket from your players.
 Esta liga ya no tiene jugadores del Finals libres para repartir más sobres. => This league has no free Finals players left to hand out more packs.
 re: ^(\d+) jugador(?= ·) => $1 player
+Clausulazos cerrados hasta el torneo => Buyouts closed until the tournament
+⏳ Los clausulazos cierran 24 h antes del torneo: así quien pierde un jugador tiene margen para fichar otro. => ⏳ Buyouts close 24 h before the tournament, so whoever loses a player has time to sign another.
+re: Los clausulazos cierran 24 h antes del torneo \(([^)]*)\)\. => Buyouts close 24 h before the tournament ($1).
+re: Los clausulazos cerraron (\d+) h antes del torneo, para que nadie se quede sin margen para fichar\. => Buyouts closed $1 h before the tournament, so nobody is left without time to sign.
