@@ -1752,7 +1752,7 @@ begin
       where liga = r.liga and jugador = sale;
     update m_miembros set caja = caja + dif where liga = r.liga and user_id = r.user_id;
     perform m_push(array[r.user_id], '🔁 ' || coalesce(js.corto, js.nombre) || ' no juega el Finals',
-      'En tu equipo entra ' || coalesce(je.corto, je.nombre) || case when dif > 0 then ' y recibes ' || m_fmt(dif) || ' de compensación' else '' end || '.');
+      'Finalmente no participa: en tu equipo entra ' || coalesce(je.corto, je.nombre) || case when dif > 0 then ' y recibes ' || m_fmt(dif) || ' de compensación. ¡Aprovecha ese presupuesto extra en el mercado!' else '.' end);
     nt := nt + 1;
   end loop;
   update m_alineacion a set jugadores = array_replace(jugadores, sale, entra),
