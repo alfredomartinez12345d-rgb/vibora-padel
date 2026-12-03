@@ -1030,7 +1030,7 @@ begin
     'chat_sin_leer', m_chat_sin_leer(p_liga, yo),
     'seguidos', (select coalesce(jsonb_agg(jugador), '[]') from m_seguidos where liga = p_liga and user_id = yo),
     'yo', (select jsonb_build_object('id', yo, 'avisos', coalesce((select activo from m_avisos where user_id = yo), false), 'caja', caja, 'sobre', sobre, 'sobre_visto', sobre_visto,
-              'clausulazo_hoy', clausulazo = (now() at time zone 'Europe/Madrid')::date, 'giro_ult', giro_ult, 'giro_racha', giro_racha)
+              'clausulazo_hoy', clausulazo = (now() at time zone 'Europe/Madrid')::date, 'giro_ult', giro_ult, 'giro_racha', giro_racha, 'giros_extra', (select giros_extra from perfiles where id = yo))
            from m_miembros where liga = p_liga and user_id = yo),
     'alineacion', (select jsonb_build_object('jugadores', jugadores, 'capitan', capitan) from m_alineacion where liga = p_liga and user_id = yo),
     'miembros', (select jsonb_agg(jsonb_build_object('id', m.user_id, 'nombre', pf.nombre, 'foto', pf.foto_v,
@@ -1060,9 +1060,11 @@ begin
 end $$;
 
 create or replace function public.m_sobre_visto(p_liga uuid) returns void
-language sql security definer set search_path = public as $$
-  update m_miembros set sobre_visto = true where liga = p_liga and user_id = auth.uid()
-$$;
+language plpgsql security definer set search_path = public as $$
+begin
+  update m_miembros set sobre_visto = true where liga = p_liga and user_id = auth.uid();
+  perform m_invita_premio(auth.uid());
+end $$;   -- Invita y gana: el primer sobre abierto da el premio
 
 -- --- Acciones del mánager --------------------------------------------------------------
 create or replace function public.m_alinear(p_liga uuid, p_jugadores int[], p_capitan int)
@@ -1775,6 +1777,50 @@ begin
             else 'Aún no ha arrancado el Finals: solo cambia la lista.' end;
 end $$;
 
+-- Lista definitiva del Finals: deja en el Finals solo a estos jugadores (nombres separados por comas).
+-- Quien tenga en su equipo a uno que se queda fuera lo pierde y recibe su valor exacto en la caja, con un aviso al móvil.
+-- select m_finals_lista('Tapia, Coello, …', 'Josemaría, Bea González, …', false);  -- false = solo enseña qué haría
+create or replace function public.m_finals_lista(p_m text, p_f text, p_hacer boolean default false) returns text
+language plpgsql security definer set search_path = public as $$
+declare ids int[] := '{}'; x text; j int; fuera int[]; dentro int[]; r record; nt int := 0; msg text; g char;
+begin
+  foreach x in array string_to_array(p_m, ',') loop j := m_fin_uno(x);
+    if (select genero from m_jugadores where id = j) <> 'M' then raise exception '«%» no es un chico.', btrim(x); end if; ids := ids || j; end loop;
+  foreach x in array string_to_array(p_f, ',') loop j := m_fin_uno(x);
+    if (select genero from m_jugadores where id = j) <> 'F' then raise exception '«%» no es una chica.', btrim(x); end if; ids := ids || j; end loop;
+  if (select count(distinct v) from unnest(ids) v) <> array_length(ids, 1) then raise exception 'Hay algún jugador repetido en la lista.'; end if;
+  fuera := array(select id from m_jugadores where finals and not (id = any(ids)) order by genero, rank);
+  dentro := array(select id from m_jugadores where not coalesce(finals, false) and id = any(ids) order by genero, rank);
+  msg := 'Chicos: ' || (select count(*) from m_jugadores where id = any(ids) and genero = 'M') || ' · chicas: ' || (select count(*) from m_jugadores where id = any(ids) and genero = 'F')
+    || E'\nLista: ' || (select string_agg(nombre, ', ' order by genero, rank) from m_jugadores where id = any(ids))
+    || E'\nSalen: ' || coalesce((select string_agg(nombre, ', ') from m_jugadores where id = any(fuera)), 'nadie')
+    || E'\nEntran: ' || coalesce((select string_agg(nombre, ', ') from m_jugadores where id = any(dentro)), 'nadie')
+    || E'\nEquipos que pierden a alguien: ' || (select count(*) from m_plantilla p join m_ligas l on l.id = p.liga where l.formato = 'finals' and p.jugador = any(fuera));
+  if not p_hacer then return msg || E'\n\nPara hacerlo: la misma consulta con true al final.'; end if;
+  update m_jugadores set finals = (id = any(ids)) where finals or id = any(ids);
+  -- quitar a los que salen de los equipos, con su valor a la caja y aviso
+  for r in select p.liga, p.user_id, p.jugador, jj.valor, coalesce(jj.corto, jj.nombre) as nom, l.nombre as liga_nom
+           from m_plantilla p join m_ligas l on l.id = p.liga join m_jugadores jj on jj.id = p.jugador
+           where l.formato = 'finals' and p.jugador = any(fuera) loop
+    perform m_quitar_de_alineacion(r.liga, r.user_id, r.jugador);
+    delete from m_plantilla where liga = r.liga and jugador = r.jugador;
+    update m_miembros set caja = caja + r.valor, sobre = array_remove(sobre, r.jugador) where liga = r.liga and user_id = r.user_id;
+    perform m_push(array[r.user_id], '🔁 ' || r.nom || ' no juega el Finals',
+      'Finalmente no participa, así que lo hemos quitado de tu equipo en «' || r.liga_nom || '» y te devolvemos su valor: ' || m_fmt(r.valor)
+      || '. ¡Usa ese presupuesto para completar tu equipo en el mercado!');
+    nt := nt + 1;
+  end loop;
+  delete from m_pujas p using m_ligas l where l.id = p.liga and l.formato = 'finals' and p.jugador = any(fuera);
+  update m_ofertas o set estado = 'cancelada', resuelta = now()
+    from m_ligas l where l.id = o.liga and l.formato = 'finals' and o.jugador = any(fuera) and o.estado = 'pendiente';
+  delete from m_seguidos s using m_ligas l where l.id = s.liga and l.formato = 'finals' and s.jugador = any(fuera);
+  -- mercado: fuera los que salen; los que entran, al mercado de cada liga del Finals
+  update m_ligas l set mercado = array(select v from unnest(coalesce(l.mercado, '{}')) v where not (v = any(fuera)))
+      || array(select d from unnest(dentro) d where not exists (select 1 from m_plantilla p where p.liga = l.id and p.jugador = d))
+    where l.formato = 'finals';
+  return msg || E'\n\nHecho: ' || nt || ' jugadores quitados de equipos y su valor devuelto.';
+end $$;
+
 -- Copia de los equipos de la temporada, guardada al arrancar el Finals (por si se quieren recuperar luego)
 create table if not exists public.m_respaldo (
   guardado    timestamptz not null default now(),
@@ -1992,10 +2038,100 @@ revoke execute on function public.m_soy(uuid), public.m_valor_plantilla(uuid, uu
   public.m_fin(uuid), public.m_tope(uuid, text), public.m_fin_alinear(uuid, uuid), public.m_fin_soltar(uuid, uuid, char, int),
   public.m_fin_valor_sale(uuid, uuid, char, int), public.m_dar_sobre_fin(uuid, uuid),
   public.m_finals_jugadores(text), public.m_finals_arrancar(boolean) from public, anon, authenticated;
+revoke execute on function public.m_finals_lista(text, text, boolean) from public, anon, authenticated;
+grant execute on function public.m_finals_lista(text, text, boolean) to service_role;
 revoke execute on function public.m_finals_ranking(boolean), public.m_finals_terminar(boolean), public.m_fin_uno(text), public.m_fin_hueco(uuid), public.m_finals_cambiar(text, text) from public, anon, authenticated;
 grant execute on function public.m_finals_jugadores(text), public.m_finals_arrancar(boolean), public.m_finals_ranking(boolean), public.m_finals_cambiar(text, text), public.m_finals_terminar(boolean) to service_role;
 grant execute on function public.m_modo() to anon, authenticated;
 grant execute on function public.m_bloquear(int, text), public.m_foto(int, boolean), public.m_excepcion(timestamptz), public.m_excepcion_usuario(text, numeric), public.m_excepcion_liga(text, timestamptz), public.m_mover_cuenta(text, text, boolean), public.m_cerrar_excepcion(), public.m_abrir(), public.m_procesar_todas(), public.m_reemplazar_fuera(), public.m_tick() to service_role;
+-- ===================== Invita y gana =====================
+-- Cada mánager tiene su código de amigo. Quien entra nuevo puede escribir el código de quien le invitó
+-- (al registrarse o desde su perfil, durante sus 7 primeros días). Cuando el invitado abre su primer sobre,
+-- los dos ganan un giro extra. Quien invita gana como mucho 10 giros extra al mes por invitar.
+alter table public.perfiles add column if not exists codigo text;
+alter table public.perfiles add column if not exists giros_extra int not null default 0;
+create unique index if not exists perfiles_codigo on public.perfiles (codigo);
+create table if not exists public.m_invitados (
+  invitado  uuid primary key references public.perfiles on delete cascade,
+  padrino   uuid not null references public.perfiles on delete cascade,
+  creado    timestamptz not null default now(),
+  premiado  timestamptz
+);
+alter table public.m_invitados enable row level security;
+
+-- Mi código (se crea la primera vez: letras del nombre + número)
+create or replace function public.m_mi_codigo() returns text
+language plpgsql security definer set search_path = public as $$
+declare yo uuid := auth.uid(); c text; base text; i int := 0;
+begin
+  if yo is null then raise exception 'Entra en el fantasy primero.'; end if;
+  select codigo into c from perfiles where id = yo;
+  if c is not null then return c; end if;
+  base := left(regexp_replace(upper(m_sinac((select nombre from perfiles where id = yo))), '[^A-Z0-9]', '', 'g'), 6);
+  if length(base) < 3 then base := 'VIBORA'; end if;
+  loop
+    i := i + 1;
+    c := base || (1 + floor(random() * case when i < 20 then 9 else 999 end))::int;
+    exit when not exists (select 1 from perfiles where codigo = c);
+  end loop;
+  update perfiles set codigo = c where id = yo;
+  return c;
+end $$;
+
+-- ¿De quién es este código? (para enseñar «✓ Marta7» al escribirlo)
+create or replace function public.m_ver_codigo(p_codigo text) returns text
+language sql stable security definer set search_path = public as $$
+  select nombre from perfiles where codigo = upper(btrim(p_codigo)) and id <> auth.uid() $$;
+
+-- Premio: cuando el invitado ha abierto su primer sobre
+create or replace function public.m_invita_premio(p_invitado uuid) returns void
+language plpgsql security definer set search_path = public as $$
+declare iv m_invitados; n int;
+begin
+  select * into iv from m_invitados where invitado = p_invitado and premiado is null for update;
+  if iv.invitado is null then return; end if;
+  if not exists (select 1 from m_miembros where user_id = p_invitado and sobre_visto) then return; end if;
+  update m_invitados set premiado = now() where invitado = p_invitado;
+  update perfiles set giros_extra = giros_extra + 1 where id = p_invitado;
+  select count(*) into n from m_invitados where padrino = iv.padrino and premiado > now() - interval '30 days' and invitado <> p_invitado;
+  if n < 10 then
+    update perfiles set giros_extra = giros_extra + 1 where id = iv.padrino;
+    perform m_push(array[iv.padrino], '🎁 ¡' || m_un(p_invitado) || ' ya está dentro!',
+      'Ha abierto su sobre gracias a tu invitación. Tienes un giro extra para usar en la liga que quieras.');
+  end if;
+end $$;
+
+create or replace function public.m_poner_codigo(p_codigo text) returns text
+language plpgsql security definer set search_path = public as $$
+declare yo uuid := auth.uid(); pa uuid; nom text;
+begin
+  if yo is null then raise exception 'Entra en el fantasy primero.'; end if;
+  if exists (select 1 from m_invitados where invitado = yo) then raise exception 'Ya pusiste el código de un amigo.'; end if;
+  if (select creado from perfiles where id = yo) < now() - interval '7 days' then
+    raise exception 'El código de amigo solo se puede poner en los 7 primeros días.'; end if;
+  select id, nombre into pa, nom from perfiles where codigo = upper(btrim(p_codigo));
+  if pa is null then raise exception 'Ese código no existe. Revísalo con tu amigo.'; end if;
+  if pa = yo then raise exception 'No puedes usar tu propio código.'; end if;
+  insert into m_invitados (invitado, padrino) values (yo, pa);
+  perform m_invita_premio(yo);
+  return nom;
+end $$;
+
+create or replace function public.m_invita_info() returns jsonb
+language plpgsql security definer set search_path = public as $$
+declare yo uuid := auth.uid();
+begin
+  if yo is null then raise exception 'Entra en el fantasy primero.'; end if;
+  return jsonb_build_object('codigo', m_mi_codigo(),
+    'giros_extra', (select giros_extra from perfiles where id = yo),
+    'padrino', (select p.nombre from m_invitados i join perfiles p on p.id = i.padrino where i.invitado = yo),
+    'puedo_poner', not exists (select 1 from m_invitados where invitado = yo) and (select creado from perfiles where id = yo) >= now() - interval '7 days',
+    'mes', (select count(*) from m_invitados where padrino = yo and premiado > now() - interval '30 days'),
+    'invitados', (select coalesce(jsonb_agg(jsonb_build_object('nombre', p.nombre, 'id', p.id, 'foto', p.foto_v, 'creado', i.creado, 'premiado', i.premiado) order by i.creado desc), '[]')
+                  from m_invitados i join perfiles p on p.id = i.invitado where i.padrino = yo));
+end $$;
+
+
 -- ===================== Giro diario =====================
 -- Cada mánager tiene un giro por liga cada 24 h exactas desde el último. El resultado lo decide el servidor.
 --   Normal:    90 % 0,1 M · 8 % 0,5 M · 1,7 % 2 M · 0,3 % un jugador libre de 30 M o más
@@ -2005,21 +2141,26 @@ alter table public.m_miembros add column if not exists giro_ult timestamptz;
 alter table public.m_miembros add column if not exists giro_racha int not null default 0;
 alter table public.m_miembros add column if not exists giro_avisado boolean not null default false;
 
-create or replace function public.m_giro(p_liga uuid) returns jsonb
+drop function if exists public.m_giro(uuid);
+create or replace function public.m_giro(p_liga uuid, p_extra boolean default false) returns jsonb
 language plpgsql security definer set search_path = public as $$
 declare yo uuid := auth.uid(); m m_miembros; l m_ligas; r float8 := random(); racha int; mejor boolean;
         premio text := 'dinero'; cant numeric := 0; jug int; motivo text;
 begin
   perform m_soy(p_liga);
   select * into m from m_miembros where liga = p_liga and user_id = yo for update;
-  if m.giro_ult is not null and now() < m.giro_ult + interval '24 hours' then
+  if p_extra then
+    update perfiles set giros_extra = giros_extra - 1 where id = yo and giros_extra > 0;
+    if not found then raise exception 'No te quedan giros extra.'; end if;
+  elsif m.giro_ult is not null and now() < m.giro_ult + interval '24 hours' then
     raise exception 'Ya has hecho tu giro. El próximo estará listo en % h % min.',
       floor(extract(epoch from (m.giro_ult + interval '24 hours' - now())) / 3600)::int,
       floor(mod(extract(epoch from (m.giro_ult + interval '24 hours' - now()))::numeric, 3600) / 60)::int;
   end if;
   select * into l from m_ligas where id = p_liga;
   racha := case when m.giro_ult is not null and now() < m.giro_ult + interval '48 hours' then m.giro_racha + 1 else 1 end;
-  mejor := racha % 7 = 0;
+  if p_extra then racha := m.giro_racha; end if;   -- el giro extra no cuenta para la racha
+  mejor := not p_extra and racha % 7 = 0;
   if not mejor then
     if r < 0.90 then cant := 0.1; elsif r < 0.98 then cant := 0.5; elsif r < 0.997 then cant := 2; else premio := 'jugador'; end if;
   else
@@ -2045,14 +2186,17 @@ begin
   else
     update m_miembros set caja = caja + cant where liga = p_liga and user_id = yo;
   end if;
-  update m_miembros set giro_ult = now(), giro_racha = racha, giro_avisado = false where liga = p_liga and user_id = yo;
+  if not p_extra then
+    update m_miembros set giro_ult = now(), giro_racha = racha, giro_avisado = false where liga = p_liga and user_id = yo;
+  end if;
   if premio = 'jugador' or cant >= 2 then perform m_log(p_liga, 'giro', yo, null, jug, cant); end if;
   return jsonb_build_object('premio', premio, 'cantidad', cant, 'jugador', jug, 'racha', racha, 'mejorado', mejor,
-                            'motivo', motivo, 'proximo', now() + interval '24 hours');
+                            'motivo', motivo, 'extra', p_extra, 'giros_extra', (select giros_extra from perfiles where id = yo));
 end $$;
 
-revoke execute on function public.m_giro(uuid) from public, anon;
-grant execute on function public.m_giro(uuid) to authenticated;
+revoke execute on function public.m_giro(uuid, boolean), public.m_mi_codigo(), public.m_ver_codigo(text), public.m_poner_codigo(text), public.m_invita_info(), public.m_invita_premio(uuid) from public, anon;
+revoke execute on function public.m_invita_premio(uuid) from authenticated;
+grant execute on function public.m_giro(uuid, boolean), public.m_mi_codigo(), public.m_ver_codigo(text), public.m_poner_codigo(text), public.m_invita_info() to authenticated;
 
 revoke execute on function public.m_crear_liga(text, char, boolean), public.m_ver_liga(text), public.m_unirse(text), public.m_unirse_publica(), public.m_salir(uuid),
   public.m_mis_ligas(), public.m_liga(uuid), public.m_sobre_visto(uuid), public.m_alinear(uuid, int[], int), public.m_pujar(uuid, int, numeric),
