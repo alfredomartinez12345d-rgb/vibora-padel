@@ -986,16 +986,21 @@ language sql stable security definer set search_path = public as $$
 $$;
 
 drop function if exists public.m_mis_ligas();
+alter table public.m_miembros add column if not exists giro_ult timestamptz;   -- (Giro diario; ver más abajo)
+alter table public.m_miembros add column if not exists giro_racha int not null default 0;
+alter table public.m_miembros add column if not exists giro_avisado boolean not null default false;
+drop function if exists public.m_mis_ligas();
 create or replace function public.m_mis_ligas()
-returns table (id uuid, nombre text, genero char, clausulas boolean, miembros bigint, puesto bigint, total numeric, sobre_visto boolean, publica boolean, formato text, tope int)
+returns table (id uuid, nombre text, genero char, clausulas boolean, miembros bigint, puesto bigint, total numeric, sobre_visto boolean, publica boolean, formato text, tope int, giro boolean)
 language sql stable security definer set search_path = public as $$
-  with mias as (select liga, sobre_visto from m_miembros where user_id = auth.uid()),
+  with mias as (select liga, sobre_visto, giro_ult from m_miembros where user_id = auth.uid()),
   tot as (
     select m.liga, m.user_id, coalesce((select sum(m_pts_foto(f)) from m_fotos f join m_torneos t on t.id = f.torneo join m_ligas lg on lg.id = f.liga
                                         where f.liga = m.liga and f.user_id = m.user_id and (lg.desde is null or t.inicio >= lg.desde)), 0) as total
     from m_miembros m where m.liga in (select liga from mias)),
   pos as (select liga, user_id, total, rank() over (partition by liga order by total desc) as puesto, count(*) over (partition by liga) as n from tot)
-  select l.id, l.nombre, l.genero, l.clausulas, p.n, p.puesto, p.total, mi.sobre_visto, l.publica, l.formato, m_tope(l.id, 'miembros')::int
+  select l.id, l.nombre, l.genero, l.clausulas, p.n, p.puesto, p.total, mi.sobre_visto, l.publica, l.formato, m_tope(l.id, 'miembros')::int,
+         mi.giro_ult is null or mi.giro_ult <= now() - interval '24 hours'
   from mias mi join m_ligas l on l.id = mi.liga join pos p on p.liga = l.id and p.user_id = auth.uid()
   order by l.creada
 $$;
@@ -1025,7 +1030,7 @@ begin
     'chat_sin_leer', m_chat_sin_leer(p_liga, yo),
     'seguidos', (select coalesce(jsonb_agg(jugador), '[]') from m_seguidos where liga = p_liga and user_id = yo),
     'yo', (select jsonb_build_object('id', yo, 'avisos', coalesce((select activo from m_avisos where user_id = yo), false), 'caja', caja, 'sobre', sobre, 'sobre_visto', sobre_visto,
-              'clausulazo_hoy', clausulazo = (now() at time zone 'Europe/Madrid')::date)
+              'clausulazo_hoy', clausulazo = (now() at time zone 'Europe/Madrid')::date, 'giro_ult', giro_ult, 'giro_racha', giro_racha)
            from m_miembros where liga = p_liga and user_id = yo),
     'alineacion', (select jsonb_build_object('jugadores', jugadores, 'capitan', capitan) from m_alineacion where liga = p_liga and user_id = yo),
     'miembros', (select jsonb_agg(jsonb_build_object('id', m.user_id, 'nombre', pf.nombre, 'foto', pf.foto_v,
@@ -1590,6 +1595,16 @@ language plpgsql security definer set search_path = public as $$
 declare l record; e m_estado; r record;
 begin
   perform m_procesar_todas();
+  -- «Tu giro diario está listo»: un aviso por mánager (aunque esté en varias ligas), una vez por giro
+  for r in select m.user_id, (array_agg(lg.nombre order by m.giro_ult))[1] as liga, count(*) as n
+           from m_miembros m join m_ligas lg on lg.id = m.liga
+           where m.giro_ult is not null and m.giro_ult <= now() - interval '24 hours' and not m.giro_avisado
+           group by m.user_id limit 300 loop
+    update m_miembros set giro_avisado = true where user_id = r.user_id and giro_ult <= now() - interval '24 hours';
+    perform m_push(array[r.user_id], '🎡 Tu giro diario está listo',
+                   case when r.n > 1 then 'Tienes ' || r.n || ' giros esperándote en tus ligas. ¡A por el premio!'
+                        else 'Entra en «' || r.liga || '» y gira: puede tocarte hasta un jugador de 30 M.' end);
+  end loop;
   -- «El mercado cierra en 10 minutos»
   for l in select * from m_ligas where cierre > now() and cierre <= now() + interval '10 minutes' and aviso10 is distinct from cierre loop
     update m_ligas set aviso10 = l.cierre where id = l.id;
@@ -1981,6 +1996,64 @@ revoke execute on function public.m_finals_ranking(boolean), public.m_finals_ter
 grant execute on function public.m_finals_jugadores(text), public.m_finals_arrancar(boolean), public.m_finals_ranking(boolean), public.m_finals_cambiar(text, text), public.m_finals_terminar(boolean) to service_role;
 grant execute on function public.m_modo() to anon, authenticated;
 grant execute on function public.m_bloquear(int, text), public.m_foto(int, boolean), public.m_excepcion(timestamptz), public.m_excepcion_usuario(text, numeric), public.m_excepcion_liga(text, timestamptz), public.m_mover_cuenta(text, text, boolean), public.m_cerrar_excepcion(), public.m_abrir(), public.m_procesar_todas(), public.m_reemplazar_fuera(), public.m_tick() to service_role;
+-- ===================== Giro diario =====================
+-- Cada mánager tiene un giro por liga cada 24 h exactas desde el último. El resultado lo decide el servidor.
+--   Normal:    90 % 0,1 M · 8 % 0,5 M · 1,7 % 2 M · 0,3 % un jugador libre de 30 M o más
+--   Racha (7.º día seguido): 60 % 0,5 M · 30 % 2 M · 8 % 5 M · 2 % jugador
+-- Si no se puede dar el jugador (Finals, torneo en juego, plantilla llena o ninguno libre de 30 M), se dan 30 M.
+alter table public.m_miembros add column if not exists giro_ult timestamptz;
+alter table public.m_miembros add column if not exists giro_racha int not null default 0;
+alter table public.m_miembros add column if not exists giro_avisado boolean not null default false;
+
+create or replace function public.m_giro(p_liga uuid) returns jsonb
+language plpgsql security definer set search_path = public as $$
+declare yo uuid := auth.uid(); m m_miembros; l m_ligas; r float8 := random(); racha int; mejor boolean;
+        premio text := 'dinero'; cant numeric := 0; jug int; motivo text;
+begin
+  perform m_soy(p_liga);
+  select * into m from m_miembros where liga = p_liga and user_id = yo for update;
+  if m.giro_ult is not null and now() < m.giro_ult + interval '24 hours' then
+    raise exception 'Ya has hecho tu giro. El próximo estará listo en % h % min.',
+      floor(extract(epoch from (m.giro_ult + interval '24 hours' - now())) / 3600)::int,
+      floor(mod(extract(epoch from (m.giro_ult + interval '24 hours' - now()))::numeric, 3600) / 60)::int;
+  end if;
+  select * into l from m_ligas where id = p_liga;
+  racha := case when m.giro_ult is not null and now() < m.giro_ult + interval '48 hours' then m.giro_racha + 1 else 1 end;
+  mejor := racha % 7 = 0;
+  if not mejor then
+    if r < 0.90 then cant := 0.1; elsif r < 0.98 then cant := 0.5; elsif r < 0.997 then cant := 2; else premio := 'jugador'; end if;
+  else
+    if r < 0.60 then cant := 0.5; elsif r < 0.90 then cant := 2; elsif r < 0.98 then cant := 5; else premio := 'jugador'; end if;
+  end if;
+  if premio = 'jugador' then
+    if m_fin(p_liga) then motivo := 'En el Finals la plantilla es de 2: te llevas el dinero.';
+    elsif m_bloqueado() then motivo := 'Con el torneo en juego no se puede fichar: te llevas el dinero.';
+    elsif (select count(*) from m_plantilla where liga = p_liga and user_id = yo) >= m_cfg('plantilla') then motivo := 'Tienes la plantilla llena: te llevas el dinero.';
+    else
+      select j.id into jug from m_libres(p_liga) j
+      where j.valor >= 30 and not (j.id = any(coalesce(l.mercado, '{}')))
+        and not exists (select 1 from m_pujas pu where pu.liga = p_liga and pu.jugador = j.id)
+      order by random() limit 1;
+      if jug is null then motivo := 'No queda ningún jugador libre de 30 M o más: te llevas el dinero.'; end if;
+    end if;
+    if jug is null then premio := 'dinero'; cant := 30; end if;
+  end if;
+  if premio = 'jugador' then
+    cant := (select valor from m_jugadores where id = jug);
+    insert into m_plantilla (liga, jugador, user_id, precio, clausula, protegido)
+      values (p_liga, jug, yo, 0, round(cant * m_cfg('clausula'), 1), now() + make_interval(days => m_tope(p_liga, 'proteccion')::int));
+  else
+    update m_miembros set caja = caja + cant where liga = p_liga and user_id = yo;
+  end if;
+  update m_miembros set giro_ult = now(), giro_racha = racha, giro_avisado = false where liga = p_liga and user_id = yo;
+  if premio = 'jugador' or cant >= 2 then perform m_log(p_liga, 'giro', yo, null, jug, cant); end if;
+  return jsonb_build_object('premio', premio, 'cantidad', cant, 'jugador', jug, 'racha', racha, 'mejorado', mejor,
+                            'motivo', motivo, 'proximo', now() + interval '24 hours');
+end $$;
+
+revoke execute on function public.m_giro(uuid) from public, anon;
+grant execute on function public.m_giro(uuid) to authenticated;
+
 revoke execute on function public.m_crear_liga(text, char, boolean), public.m_ver_liga(text), public.m_unirse(text), public.m_unirse_publica(), public.m_salir(uuid),
   public.m_mis_ligas(), public.m_liga(uuid), public.m_sobre_visto(uuid), public.m_alinear(uuid, int[], int), public.m_pujar(uuid, int, numeric),
   public.m_retirar_puja(uuid, int), public.m_vender_ya(uuid, int), public.m_poner_venta(uuid, int, numeric),

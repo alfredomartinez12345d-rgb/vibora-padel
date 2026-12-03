@@ -435,6 +435,8 @@ nav.bot a[hidden]{display:none}
 .mxseg button:has(.chi){display:flex;align-items:center;justify-content:center;gap:8px;line-height:1.1;min-height:42px}
 .chi.liga{background:#D9F03C;color:#0B1023}.chi.priv{background:#4C8DFF;color:#fff}
 .mxechar{align-self:stretch;border:1.5px solid var(--red);background:rgba(239,83,80,.1);border-radius:16px;padding:14px;display:flex;flex-direction:column;gap:8px}
+.giro-card{align-self:stretch;width:100%;display:flex;align-items:center;gap:12px;text-align:left;color:var(--ink);border:1.5px solid rgba(230,242,58,.55);background:linear-gradient(120deg,rgba(230,242,58,.16),var(--surface) 70%);border-radius:16px;padding:12px 14px;margin-bottom:14px;cursor:pointer;font:inherit;position:relative;overflow:hidden}.giro-card .tx{flex:1;min-width:0;display:flex;flex-direction:column;gap:2px}.giro-card .tx b{font-family:var(--display);font-size:22px;line-height:1;text-transform:uppercase}.giro-card .tx small{color:var(--muted);font-size:12.5px;line-height:1.3}.giro-card .giro-mini{flex:none;display:grid;animation:giroIdle 6s linear infinite}.giro-card.off{border-color:var(--line);background:var(--surface);cursor:default;padding:8px 12px}.giro-card.off .giro-mini{animation:none;opacity:.55}.giro-card.off .tx b{font-size:17px}.giro-card.mejor{border-color:#F6C453;background:linear-gradient(120deg,rgba(246,196,83,.25),var(--surface) 70%)}.giro-go{flex:none;background:#E6F23A;color:#0A1120;font-weight:800;border-radius:99px;padding:9px 16px;font-size:14px;box-shadow:0 0 0 0 rgba(230,242,58,.6);animation:giroPulso 1.8s infinite}.giro-racha{display:flex;align-items:center;gap:4px;margin-top:4px}.giro-racha i{width:9px;height:9px;border-radius:50%;background:var(--line)}.giro-racha i.on{background:#E6F23A}.giro-racha i.sp{background:transparent;border:1.5px solid #F6C453}.giro-racha i.sp.on{background:#F6C453}.giro-racha em{font-style:normal;font-size:11px;color:var(--muted);margin-left:6px;font-weight:700}.giro-pat{display:block;font-size:10.5px;color:var(--muted);letter-spacing:.5px;margin-top:3px}.giro-pt{font-size:14px;vertical-align:1px}@keyframes giroIdle{to{transform:rotate(360deg)}}@keyframes giroPulso{70%{box-shadow:0 0 0 10px rgba(230,242,58,0)}100%{box-shadow:0 0 0 0 rgba(230,242,58,0)}}@media (prefers-reduced-motion:reduce){.giro-card .giro-mini,.giro-go{animation:none}}
+.giro-modal{position:fixed;inset:0;z-index:80;background:rgba(4,8,16,.82);display:grid;place-items:center;padding:16px;backdrop-filter:blur(4px)}.giro-modal .in{position:relative;width:min(380px,100%);background:var(--bg);border:1px solid var(--line);border-radius:22px;padding:22px 18px 18px;display:flex;flex-direction:column;align-items:center;gap:10px;text-align:center}.giro-modal h3{font-family:var(--display);font-size:34px;text-transform:uppercase;line-height:1;margin:0}.giro-modal .x{position:absolute;top:10px;right:10px}.giro-rueda{position:relative;width:280px;height:280px;margin:8px 0;filter:drop-shadow(0 10px 24px rgba(0,0,0,.5))}.giro-gira{width:280px;height:280px;border-radius:50%;box-shadow:0 0 0 6px #0A1120,0 0 0 9px #E6F23A}.giro-flecha{position:absolute;left:50%;top:-14px;transform:translateX(-50%);z-index:2;width:0;height:0;border-left:15px solid transparent;border-right:15px solid transparent;border-top:28px solid #fff;filter:drop-shadow(0 2px 3px rgba(0,0,0,.6))}.giro-btn{align-self:stretch;font-size:18px;padding:14px}.giro-res{align-self:stretch;display:flex;flex-direction:column;gap:10px}.giro-pr{border:1.5px solid var(--line);border-radius:16px;padding:12px;display:flex;flex-direction:column;align-items:center;gap:4px;animation:giroPop .5s cubic-bezier(.2,1.6,.4,1)}.giro-pr small{color:var(--muted)}.giro-pr b{font-family:var(--display);font-size:46px;line-height:1;color:#E6F23A}.giro-pr.gordo{border-color:#F6C453;background:radial-gradient(circle at 50% 0,rgba(246,196,83,.3),transparent 70%)}.giro-pr.gordo>b{color:#F6C453;font-size:30px}.giro-pr p{font-size:13px;color:var(--muted);margin:0}.giro-pr .cr{max-width:150px}@keyframes giroPop{from{transform:scale(.6);opacity:0}}
 .mxborrar{align-self:stretch;margin-top:18px;padding-top:16px;border-top:1px solid var(--line);display:flex;flex-direction:column;gap:10px}.mxborrar>b{font-size:16px}.mxborrar .sub{margin:0;font-size:13px}.mxechar input{padding:12px;border-radius:12px;border:1px solid var(--line);background:var(--surface2);color:var(--ink);font:inherit;letter-spacing:2px}
 .mxechar b{font-size:16px}.mxechar p{margin:0;font-size:14px;color:var(--ink);opacity:.9}.mxechar.fin{background:rgba(239,83,80,.2);border-width:2px}
 .tsel.info .in{max-height:88vh;overflow-y:auto;position:relative;border-radius:16px 16px 0 0;line-height:1.5}
@@ -1334,6 +1336,7 @@ INFO.reglas=()=>`<h3>Cómo se juega</h3>
   <h4>5. Puntos</h4>${tablaPuntos(false)}
   <p class="sub">Los Major puntúan doble (lo que sumas y lo que restas). Si un jugador se retira o no juega, suma 0.</p>
   <h4>6. Dinero por puntos</h4><p>Al acabar cada torneo cobras <b>0,2 M por punto</b> para seguir fichando.</p>
+  <h4>🎡 Giro diario</h4><ul><li>En cada liga tienes <b>un giro cada 24 horas</b>, contadas desde tu último giro. Lo verás arriba de la clasificación.</li><li>Premios: 100 mil (90 %), 500 mil (8 %), 2 M (1,7 %) o un <b>jugador libre de 30 M o más</b> (0,3 %).</li><li><b>Racha:</b> si giras 7 días seguidos, el 7.º es un <b>giro mejorado</b>: 500 mil (60 %), 2 M (30 %), 5 M (8 %) o jugador (2 %). Si pasan más de 48 h sin girar, la racha vuelve a empezar.</li><li>Si te toca un jugador y no se puede dar (plantilla llena, torneo en juego, Finals o ninguno libre), te llevas 30 M.</li></ul>
   <h4>7. Ligas</h4><ul><li><b>Privadas:</b> creas la liga y compartes el código. Caben hasta 15 mánagers (si se llena, el mismo código lleva a otra liga del grupo con sitio) y quien la crea puede echar a alguien.</li><li><b>Públicas:</b> entras con un toque. Si pasas 21 días sin entrar, sales de ella.</li></ul>
   <button type="button" class="btn" data-info="intro" style="width:100%;margin-top:6px">Ver la introducción</button>`;
 INFO_EN.reglas=()=>`<h3>How to play</h3>
@@ -1346,6 +1349,7 @@ INFO_EN.reglas=()=>`<h3>How to play</h3>
   <h4>5. Points</h4>${tablaPuntos(true)}
   <p class="sub">Majors score double (both what you gain and what you lose). If a player retires or doesn't play, they score 0.</p>
   <h4>6. Money from points</h4><p>At the end of each tournament you earn <b>0.2 M per point</b> to keep signing players.</p>
+  <h4>🎡 Daily spin</h4><ul><li>In each league you get <b>one spin every 24 hours</b>, counted from your last spin. You'll find it at the top of the standings.</li><li>Prizes: 100k (90%), 500k (8%), 2 M (1.7%) or a <b>free player worth 30 M or more</b> (0.3%).</li><li><b>Streak:</b> spin 7 days in a row and the 7th is a <b>boosted spin</b>: 500k (60%), 2 M (30%), 5 M (8%) or a player (2%). If more than 48 h pass without spinning, the streak starts again.</li><li>If you win a player who can't be given (full squad, tournament in progress, Finals or none free), you get 30 M.</li></ul>
   <h4>7. Leagues</h4><ul><li><b>Private:</b> create the league and share the code. Up to 15 managers (when it’s full, the same code takes you to another league in its group with space), and the creator can remove someone.</li><li><b>Public:</b> join with one tap. If you don't open it for 21 days, you leave it.</li></ul>
   <button type="button" class="btn" data-info="intro" style="width:100%;margin-top:6px">See the introduction</button>`;
 
@@ -1817,7 +1821,7 @@ function mxMisLigas(msg){const anon=mx.ses.user&&mx.ses.user.is_anonymous,pend=m
   const u=mx.ses.user,via=anon?'Cuenta sin email':(u.app_metadata&&u.app_metadata.provider==='google')||(u.identities||[]).some(i=>i.provider==='google')?'Con Google':u.email?esc(u.email):'';
   return `<div class="mxcuenta"><button type="button" class="av" data-mx="perfil" aria-label="Cambiar mi foto">${mxAv(mx.perfil.nombre,u.id)}<i>📷</i></button><span class="q"><b>${esc(mx.perfil.nombre)}</b><small>${via}</small></span><button type="button" class="btn" data-fx="salir">Cerrar sesión</button></div>
   <div class="mxhead"><div class="tt"><h1>Mis ligas</h1></div></div>${msg}
-  <div class="list" style="display:flex;flex-direction:column;gap:10px">${mx.ligas.map(l=>`<button type="button" class="card mxl" data-mxliga="${l.id}"><span style="font-size:22px">${l.publica?'🌍':'🔒'}</span><span class="nm"><b>${esc(l.nombre)}</b><small>${l.formato==='finals'?'🏆 Finals':GEN[l.genero]} · 👥 ${l.miembros}/${l.tope||15} mánagers${l.clausulas?' · 💥':''}</small></span><span class="pos">${l.puesto}º<small>de ${l.miembros}</small></span></button>`).join('')}</div>
+  <div class="list" style="display:flex;flex-direction:column;gap:10px">${mx.ligas.map(l=>`<button type="button" class="card mxl" data-mxliga="${l.id}"><span style="font-size:22px">${l.publica?'🌍':'🔒'}</span><span class="nm"><b>${esc(l.nombre)}${l.giro?' <span class="giro-pt" title="Giro diario listo">🎡</span>':''}</b><small>${l.formato==='finals'?'🏆 Finals':GEN[l.genero]} · 👥 ${l.miembros}/${l.tope||15} mánagers${l.clausulas?' · 💥':''}</small></span><span class="pos">${l.puesto}º<small>de ${l.miembros}</small></span></button>`).join('')}</div>
   <button type="button" class="btn" data-mx="v-como" style="align-self:stretch;padding:12px">+ Unirme o crear otra liga</button>${mxPushCard()}${guardar}`}
 
 function mxLigaView(msg){const L=mx.L,yo=L.yo,tab=mx.tab,tit={clas:'Clasificación',plan:'Plantilla',merc:'Mercado',vest:'Vestuario',chat:'Chat'}[tab];
@@ -1838,11 +1842,49 @@ function mxTorSel(lista,sel,id,conTotal){return `<div class="mxseg">${lista.leng
 function mxTorneos(){const L=mx.L,ts=[...L.torneos];const e=L.estado;if(e&&e.bloqueado&&e.torneo&&!ts.some(t=>t.id===e.torneo))ts.push({id:e.torneo,nombre:e.torneo_nombre});return ts}
 function mxTabClas(){const L=mx.L,ts=mxTorneos();let sel=mx.tor;if(sel!=='total'&&!ts.some(t=>t.id===+sel))sel='total';
   const filas=mxClas(sel),tn=sel==='total'?'Total':(ts.find(t=>t.id===+sel)||{}).nombre;
-  return `${mxTorSel(ts,sel,'mxtor',true)}
+  return `${mxGiroCard()}${mxTorSel(ts,sel,'mxtor',true)}
   <div style="display:flex;justify-content:space-between;padding:0 12px" class="mxlbl"><span>Mánager</span><span>${sel==='total'?'Total':'Puntos en '+esc((tn||'').replace(/ 20\d\d$/,''))}</span></div>
   <div style="display:flex;flex-direction:column;gap:8px">${filas.map(f=>{const pos=1+new Set(filas.filter(g=>Math.round(g.pts)>Math.round(f.pts)).map(g=>Math.round(g.pts))).size;
     return `<button type="button" class="mxrow${f.m.id===L.yo.id?' yo':''}" data-mxriv="${f.m.id}"><span class="n">${pos}</span>${mxAv(f.m.nombre,f.m.id)}<span class="tx"><b>${esc(f.m.nombre)}${f.m.id===L.yo.id?' (tú)':''}${f.m.id===L.liga.creador?' <span title="Creó la liga">👑</span>':''}</b><small>${f.m.jugadores.length} jugador${f.m.jugadores.length===1?'':'es'} · ${mxM(f.m.valor)}</small></span><span class="pt">${sel==='total'?'':'+'}${Math.round(f.pts)}</span></button>`}).join('')}</div>
   ${!ts.length?`<p class="sub">Los puntos empiezan a contar cuando empiece el próximo torneo Premier. Las alineaciones se bloquean ese día.</p>`:''}${mxSalirHtml()}`}
+/* ---------- Giro diario: un giro por liga cada 24 h; el premio lo decide el servidor (m_giro) ---------- */
+const GIRO_PATRO='';   /* nombre del patrocinador del giro, cuando lo haya: sale «Patrocinado por …» */
+const GIRO_SEG={normal:[0.1,0.5,0.1,2,0.1,0.5,0.1,'J'],mejor:[0.5,2,0.5,5,0.5,2,0.5,'J']};
+const giroTxt=c=>c==='J'?'⭐ Jugador':c<1?Math.round(c*1000)+' mil':mxM(c);
+function mxGiroEstado(){const y=mx.L.yo,u=y.giro_ult?new Date(y.giro_ult).getTime():0,now=Date.now();
+  const listo=!u||now>=u+864e5,sigue=u&&now<u+1728e5,racha=sigue?(y.giro_racha||0):0,prox=listo?racha+1:racha;
+  return{listo,falta:u+864e5-now,racha,mejor:listo&&prox%7===0,dias:listo?racha%7:(racha%7||7)}}
+const giroRueda=(segs,sz)=>{const n=segs.length,r=sz/2,cs=['#E6F23A','#1E5BB8','#E6F23A','#4FD1C5','#E6F23A','#1E5BB8','#E6F23A','#F6C453'];
+  return `<svg viewBox="0 0 ${sz} ${sz}" width="${sz}" height="${sz}" aria-hidden="true">${segs.map((c,i)=>{const a0=(i*360/n-90-180/n)*Math.PI/180,a1=((i+1)*360/n-90-180/n)*Math.PI/180;
+    const p=`M${r},${r} L${r+r*Math.cos(a0)},${r+r*Math.sin(a0)} A${r},${r} 0 0 1 ${r+r*Math.cos(a1)},${r+r*Math.sin(a1)}Z`,col=cs[i%cs.length],tc=col==='#1E5BB8'?'#fff':'#0A1120';
+    return `<path d="${p}" fill="${col}" stroke="#0A1120" stroke-width="${sz/120}"/><text x="${r}" y="${r*0.3}" transform="rotate(${i*360/n} ${r} ${r})" text-anchor="middle" font-family="Inter,sans-serif" font-weight="800" font-size="${sz/(c==='J'?22:15)}" fill="${tc}">${giroTxt(c)}</text>`}).join('')}
+    <circle cx="${r}" cy="${r}" r="${r*0.16}" fill="#0A1120" stroke="#E6F23A" stroke-width="${sz/70}"/><text x="${r}" y="${r+sz/38}" text-anchor="middle" font-size="${sz/12}">🎾</text></svg>`};
+function mxGiroCard(){if(!mx.L||!mx.L.yo)return '';const g=mxGiroEstado(),pts=[...Array(7)].map((_,i)=>`<i class="${i<g.dias?'on':''}${i===6?' sp':''}"></i>`).join('');
+  const pat=GIRO_PATRO?`<small class="giro-pat">Patrocinado por ${esc(GIRO_PATRO)}</small>`:'';
+  if(!g.listo){const h=Math.floor(g.falta/36e5),m=Math.max(1,Math.floor(g.falta%36e5/6e4));
+    return `<div class="giro-card off"><span class="giro-mini">${giroRueda(GIRO_SEG.normal,44)}</span><span class="tx"><b>Giro diario</b><small>Próximo giro en ${h?h+' h ':''}${m} min</small></span><span class="giro-racha" aria-label="Racha de ${g.dias} de 7 días">${pts}</span></div>`}
+  return `<button type="button" class="giro-card${g.mejor?' mejor':''}" data-mx="giro"><span class="giro-mini">${giroRueda(g.mejor?GIRO_SEG.mejor:GIRO_SEG.normal,64)}</span><span class="tx"><b>🎡 ${g.mejor?'¡Giro mejorado!':'Giro diario'}</b><small>${g.mejor?'7 días seguidos: hoy los premios son mejores.':'Tu giro de hoy está listo. Puede tocarte un jugador de 30 M.'}</small><span class="giro-racha">${pts}<em>${g.mejor?'¡Racha completa!':'Racha '+g.dias+'/7'}</em></span>${pat}</span><span class="giro-go">Girar</span></button>`}
+function mxGiroAbrir(){const g=mxGiroEstado();if(!g.listo)return;const segs=g.mejor?GIRO_SEG.mejor:GIRO_SEG.normal;
+  const el=document.createElement('div');el.className='giro-modal';el.setAttribute('role','dialog');el.setAttribute('aria-label','Giro diario');
+  el.innerHTML=`<div class="in"><button type="button" class="hbtn x" data-g="cerrar" aria-label="Cerrar">✕</button><h3>${g.mejor?'¡Giro mejorado!':'Giro diario'}</h3><p class="sub">${g.mejor?'Llevas 7 días seguidos: hoy los premios son mejores.':'Un giro cada 24 horas en cada liga.'}</p>
+   <div class="giro-rueda"><span class="giro-flecha"></span><div class="giro-gira" id="giroGira">${giroRueda(segs,280)}</div></div>
+   <div id="giroRes" class="giro-res"></div><button type="button" class="btn gold giro-btn" data-g="girar">🎡 Girar</button>${GIRO_PATRO?`<small class="giro-pat">Patrocinado por ${esc(GIRO_PATRO)}</small>`:''}</div>`;
+  let hecho=false;
+  el.addEventListener('click',async e=>{const b=e.target.closest('[data-g]');if(!b&&e.target!==el)return;const k=b?b.dataset.g:'cerrar';
+    if(k==='cerrar'){if(el.dataset.girando)return;el.remove();if(hecho)mxRecargar();return}
+    if(k==='girar'&&!el.dataset.girando&&!hecho){el.dataset.girando=1;b.disabled=true;b.textContent='Girando…';
+      const r=await mx.sb.rpc('m_giro',{p_liga:mx.liga});if(r.error){delete el.dataset.girando;el.remove();toast(r.error.message);await mxRecargar();return}
+      hecho=true;const d=r.data,val=d.premio==='jugador'?'J':+d.cantidad;let idx=segs.map((c,i)=>c===val?i:-1).filter(i=>i>=0);
+      if(!idx.length)idx=[segs.indexOf('J')];   /* 30 M de consolación: cae en la casilla del jugador */
+      const i=idx[Math.floor(Math.random()*idx.length)],w=document.getElementById('giroGira'),red=matchMedia('(prefers-reduced-motion: reduce)').matches;
+      const fin=()=>{delete el.dataset.girando;b.remove();const box=document.getElementById('giroRes');
+        box.innerHTML=d.premio==='jugador'?`<div class="giro-pr gordo"><b>¡PREMIO GORDO!</b>${cromo(d.jugador)}<p>${esc(mxNom(d.jugador))} es tuyo. Ya está en tu plantilla.</p></div>`
+          :`<div class="giro-pr${+d.cantidad>=2?' gordo':''}"><small>Has ganado</small><b>+${giroTxt(+d.cantidad)}</b><p>${d.motivo?esc(d.motivo)+' ':''}Ya está en tu caja.</p></div>`;
+        box.insertAdjacentHTML('beforeend',`<button type="button" class="btn ok" data-g="cerrar" style="align-self:stretch">¡Recoger!</button><p class="sub" style="font-size:12px;text-align:center">Vuelve mañana: racha ${d.racha%7||7}/7${d.racha%7===6?' · ¡mañana, giro mejorado!':''}</p>`)};
+      const deg=360*6+(360-i*360/segs.length)+(Math.random()*10-5);
+      if(red){w.style.transform=`rotate(${deg}deg)`;fin()}else{w.style.transition='transform 4.2s cubic-bezier(.12,.7,.15,1)';requestAnimationFrame(()=>{w.style.transform=`rotate(${deg}deg)`});setTimeout(fin,4300)}
+      gcEvent('fantasy/giro','Fantasy: giro diario')}});
+  document.body.appendChild(el)}
 /* salir de la liga: botón rojo y confirmación en dos pasos */
 function mxSalirHtml(){const n=esc(mx.L.liga.nombre);
   return !mx.salirP?`<button type="button" class="btn rojo" data-mx="salirliga" style="align-self:stretch;margin-top:18px">🚪 Salir de la liga</button>`
@@ -1896,7 +1938,7 @@ function mxActTxt(a){const j=a.jugador?`<b>${esc(mxNom(a.jugador))}</b>`:'',q=`<
   return {crea:['🏁',`${q} ha creado la liga`],entra:['👋',`${q} se ha unido y ha abierto su sobre`],ficha:['💰',`${q} ha fichado a ${j} por ${c}${o?' (era de '+o+')':''}`],
     vende:['🏷️',o?`${q} ha vendido a ${j} a ${o} por ${c}`:`${q} ha vendido a ${j} por ${c}`],clausula:['💥',`${q} ha pagado la cláusula de ${j} (${c}) a ${o}`],blinda:['🛡️',`${q} ha blindado a ${j} hasta ${c}`],
     traspaso:['🤝',`${q} ha traspasado a ${j} a ${o} por ${c}`],cambio:['🔁',`${q} recibe a ${j} a cambio de un jugador fuera del top 100`],
-    echa:['🚪',`${q} ha echado a ${o} de la liga`],sale:['👋',`${q} se ha ido de la liga`],finals:['🏆','Empieza el Finals: equipos nuevos y clasificación desde cero']}[a.tipo]||['•',a.tipo]}
+    echa:['🚪',`${q} ha echado a ${o} de la liga`],sale:['👋',`${q} se ha ido de la liga`],finals:['🏆','Empieza el Finals: equipos nuevos y clasificación desde cero'],giro:['🎡',j?`${q} ha conseguido a ${j} en el giro diario`:`${q} ha ganado ${c} en el giro diario`]}[a.tipo]||['•',a.tipo]}
 function hace(ts){const s=(Date.now()-new Date(ts))/1000;return s<3600?`hace ${Math.max(1,Math.round(s/60))} min`:s<86400?`hace ${Math.round(s/3600)} h`:s<172800?'ayer':fd(new Date(ts).toISOString().slice(0,10))}
 /* ---------- Chat: el de la liga (todos) y los privados (dos mánagers de la liga) ---------- */
 mx.chat={v:'liga',datos:null,lista:null,sel:null,carga:0};
@@ -2258,6 +2300,7 @@ async function mxAccion(a,x){const L=mx.L,h=mx.hoja,id=h&&h.id;
   if(a==='echar'||a==='echar-sig'||a==='echar-no'){if(!h)return;h.echar=a==='echar'?1:a==='echar-sig'?2:0;mxHojaPintar();const c=document.getElementById('mxechar');if(c)c.scrollIntoView({block:'center',behavior:'smooth'});return}
   if(a==='echar-ok'){const m=L.miembros.find(z=>z.id===x.dataset.u);if(!m||!h||h.echar!==2)return;
     if(await mxRpc('m_echar',{p_liga:mx.liga,p_user:m.id},m.nombre+' ya no está en la liga')){mx.hoja=null;await mxRecargar()}return}
+  if(a==='giro'){mxGiroAbrir();return}
   if(a==='salirliga'||a==='salirliga-no'){mx.salirP=a==='salirliga'?1:0;rerender();const c=document.getElementById('mxsalir');if(c)c.scrollIntoView({block:'center',behavior:'smooth'});return}
   if(a==='salirliga-ok'){if(!mx.salirP)return;mx.salirP=0;
     if(await mxRpc('m_salir',{p_liga:mx.liga},'Has salido de «'+mx.L.liga.nombre+'»')){mx.vista='inicio';mx.L=null;mx.liga=null;try{localStorage.removeItem('vibora-liga')}catch(e){}await mxLigas();rerender()}return}
