@@ -922,7 +922,7 @@ const _pos={};const rpos=p=>{if(!p||!p.rank)return 0;if(p.pts==null)return p.ran
 /* Sin foto: la misma silueta para todos (antes, iniciales: parecía aleatorio) */
 const SIL=`<svg class="sil" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="8.2" r="4.3"/><path d="M3.6 21.5c.7-4.9 4.1-7.6 8.4-7.6s7.7 2.7 8.4 7.6z"/></svg>`;
 const ini=()=>SIL;
-const av=(id,cls='')=>`<span class="av ${cls}" style="--h:${(id*47)%360}" aria-hidden="true">${SIL}${P[id].photo?`<img src="${P[id].photo}" alt="" loading="lazy" onerror="this.remove()">`:''}</span>`;
+const av=(id,cls='')=>`<span class="av ${cls}" style="--h:${(id*47)%360}" aria-hidden="true">${P[id].photo?`<img src="${P[id].photo}" alt="" loading="lazy" onerror="this.outerHTML=SIL">`:SIL}</span>`;
 const fig=id=>P[id].photo?`<span class="fig" style="background-image:url('${P[id].photo}')"></span>`:`<span class="fig ini">${ini(P[id])}</span>`;
 const top4=(rs,num,val,lbl)=>`<div class="top4 n${Math.min(4,rs.length)}" style="grid-template-columns:repeat(${Math.min(rs.length,4)},1fr)">${rs.slice(0,4).map((p,i)=>`<a class="tp p${Math.min(4,num(p,i))}" href="#jugador-${p.id}"><span class="num">${num(p,i)}</span>${fig(p.id)}<span class="inf"><b>${P[p.id].sn||p.name}</b><span>${flag(p.nat)} ${p.nat||''}<em>${val(p)} <small>${lbl}</small></em></span></span></a>`).join('')}</div>`;
 const duo=(pr,cls='')=>`<span class="duo">${pr.map(i=>av(i,cls)).join('')}</span>`;
@@ -1215,7 +1215,7 @@ function lpJugador(p,sub,botones,elo,dElo){const H=450,{svg}=pistaSVG(390,H,'ret
   return `<div class="lp" style="height:${H}px">${svg}${lpFoto(p.id,30,36,410,2)}
    <span class="fade" style="height:50%"></span>
    <span style="position:absolute;left:16px;top:14px;z-index:6;display:flex;gap:8px">${botones}</span>
-   <span style="position:absolute;left:16px;top:76px;z-index:5;max-width:58%"><span class="nom" style="font-size:40px">${p.name}</span><small style="display:block;font-size:13px;color:var(--sobre-pista);margin-top:8px">${sub}</small></span>
+   <span style="position:absolute;left:16px;top:76px;z-index:5;max-width:58%"><span class="nom" style="font-size:40px">${p.name}</span>${sub?`<small style="display:inline-block;font-size:13px;font-weight:600;color:#fff;background:#1E5BB8;border-radius:6px;padding:5px 10px;margin-top:8px;box-shadow:0 2px 8px rgba(0,0,0,.35)">${sub}</small>`:''}</span>
    <span class="txt" style="display:flex;justify-content:space-between;align-items:flex-end"><span><small>Elo Víbora</small><span class="big" style="font-size:92px;color:var(--ink)">${elo}</span></span>${dElo?`<span style="text-align:right;margin-bottom:10px"><span class="big" style="font-size:30px;color:${dElo>0?'var(--mint)':'var(--red)'}">${dElo>0?'+':''}${dElo}</span><small>desde junio</small></span>`:''}</span></div>`}
 /* selector de tema */
 function temaPoner(t){document.documentElement.dataset.tema=t;try{localStorage.setItem('vibora-tema',t)}catch(e){}
