@@ -385,7 +385,8 @@ nav.bot a[hidden]{display:none}
 .mxpuj{display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;width:100%;font:inherit;font-size:13px;color:var(--muted);background:rgba(255,93,108,.08);border:1px solid rgba(255,93,108,.35);border-radius:12px;padding:8px 12px;cursor:pointer;text-align:left}
 .mxpuj b{font-family:var(--display);font-size:16px}
 .mxcaja.neg{color:var(--red);border-color:var(--red)}
-.mxtabs{position:sticky;bottom:calc(88px + env(safe-area-inset-bottom));z-index:5;display:grid;grid-template-columns:repeat(6,1fr);background:rgba(20,23,46,.95);backdrop-filter:blur(10px);border:1px solid var(--line);border-radius:18px;padding:4px;margin-top:auto}
+.mxtabs::after{content:'';position:absolute;left:-24px;right:-24px;top:100%;height:calc(40px + env(safe-area-inset-bottom));background:var(--bg)}
+.mxtabs{position:sticky;bottom:calc(6px + env(safe-area-inset-bottom));z-index:5;display:grid;grid-template-columns:repeat(6,1fr);background:rgba(20,23,46,.95);backdrop-filter:blur(10px);border:1px solid var(--line);border-radius:18px;padding:4px;margin-top:auto}
 .mxtabs button{font:inherit;font-size:10.5px;font-weight:700;letter-spacing:.3px;text-transform:uppercase;color:var(--muted);background:none;border:0;border-radius:12px;padding:6px 0;display:flex;flex-direction:column;align-items:center;gap:3px;cursor:pointer}
 .mxtabs button i{font-style:normal;font-size:19px;line-height:1;height:20px;display:flex;align-items:center;opacity:.8}
 .mxtabs button[aria-current="page"]{color:#fff;background:var(--surface2)}.mxtabs button[aria-current="page"] i{opacity:1}
