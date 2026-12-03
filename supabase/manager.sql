@@ -1999,7 +1999,7 @@ grant execute on function public.m_bloquear(int, text), public.m_foto(int, boole
 -- ===================== Giro diario =====================
 -- Cada mánager tiene un giro por liga cada 24 h exactas desde el último. El resultado lo decide el servidor.
 --   Normal:    90 % 0,1 M · 8 % 0,5 M · 1,7 % 2 M · 0,3 % un jugador libre de 30 M o más
---   Racha (7.º día seguido): 60 % 0,5 M · 30 % 2 M · 8 % 5 M · 2 % jugador
+--   Racha (7.º día seguido): 50 % 0,5 M · 40,5 % 2 M · 8,5 % 5 M · 1 % jugador
 -- Si no se puede dar el jugador (Finals, torneo en juego, plantilla llena o ninguno libre de 30 M), se dan 30 M.
 alter table public.m_miembros add column if not exists giro_ult timestamptz;
 alter table public.m_miembros add column if not exists giro_racha int not null default 0;
@@ -2023,7 +2023,7 @@ begin
   if not mejor then
     if r < 0.90 then cant := 0.1; elsif r < 0.98 then cant := 0.5; elsif r < 0.997 then cant := 2; else premio := 'jugador'; end if;
   else
-    if r < 0.60 then cant := 0.5; elsif r < 0.90 then cant := 2; elsif r < 0.98 then cant := 5; else premio := 'jugador'; end if;
+    if r < 0.50 then cant := 0.5; elsif r < 0.905 then cant := 2; elsif r < 0.99 then cant := 5; else premio := 'jugador'; end if;
   end if;
   if premio = 'jugador' then
     if m_fin(p_liga) then motivo := 'En el Finals la plantilla es de 2: te llevas el dinero.';
