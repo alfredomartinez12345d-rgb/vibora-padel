@@ -754,6 +754,7 @@ body.modofx .mxtabs{bottom:calc(8px + env(safe-area-inset-bottom))!important}
 @keyframes menuin{from{transform:translateX(-100%)}to{transform:none}}
 .menu .cab{display:flex;align-items:center;justify-content:space-between;padding:0 6px 12px;border-bottom:1px solid var(--line);margin-bottom:8px}
 .menu .cab b{font-family:var(--display);font-size:22px}.menu .cab small{display:block;color:var(--muted);font-size:13px}
+.menu .cab .yo{display:flex;align-items:center;gap:12px;background:none;border:0;color:inherit;padding:4px;text-align:left;cursor:pointer;border-radius:12px;min-width:0}.menu .cab .yo:hover{background:var(--surface2)}.menu .cab .yo .mxav{width:52px;height:52px;font-size:18px;flex:none}.menu .cab .yo span{min-width:0}.menu .cab .yo b{display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:190px}.menu .cab .yo small{color:var(--pelota,#E6F23A);font-weight:600}
 .menu a,.menu button.it{display:flex;align-items:center;gap:12px;padding:11px 10px;border-radius:12px;color:var(--ink);font:inherit;font-size:16px;font-weight:600;background:none;border:0;text-align:left;cursor:pointer;width:100%}
 .menu a[aria-current="page"]{background:var(--surface2)}.menu a i,.menu button.it i{font-style:normal;width:26px;display:grid;place-items:center;color:var(--muted)}.menu a[aria-current="page"] i{color:var(--pelota)}.menu i svg{width:21px;height:21px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
 .menu .sep{height:1px;background:var(--line);margin:8px 4px}.menu .peq{font-size:14px;font-weight:500;color:var(--muted);padding:8px 10px}
@@ -1242,9 +1243,9 @@ contacto:()=>`<h3>Contacto y ayuda</h3>
   <a class="btn pri mailbtn" href="mailto:${VIBORA_MAIL}">✉️ ${VIBORA_MAIL}</a>
   <h4>Preguntas frecuentes</h4>
   <details><summary>¿Cómo no pierdo mi cuenta?</summary><p>Si entraste sin email, tu cuenta solo vive en ese móvil. Guárdala con Google o con tu email desde «Mis ligas» y podrás entrar desde cualquier sitio.</p></details>
-  <details><summary>¿Cómo cambio mi foto?</summary><p>En el menú, «Cambiar mi foto», o tocando tu foto en «Mis ligas».</p></details>
+  <details><summary>¿Cómo cambio mi foto?</summary><p>Abre el menú ☰ y toca tu nombre arriba: entras en tu perfil. También tocando tu foto en «Mis ligas».</p></details>
   <details><summary>¿Cómo denuncio un mensaje o una foto?</summary><p>Toca el mensaje en el chat, o abre la ficha del mánager desde la clasificación, y pulsa «Denunciar».</p></details>
-  <details><summary>Quiero borrar mi cuenta o mis datos</summary><p>Abre el menú ☰ y pulsa «Borrar mi cuenta»: se borra al momento. También puedes escribirnos a ${VIBORA_MAIL}.</p></details>
+  <details><summary>Quiero borrar mi cuenta o mis datos</summary><p>Abre el menú ☰, toca tu nombre arriba y, en tu perfil, pulsa «Borrar mi cuenta»: se borra al momento. También puedes escribirnos a ${VIBORA_MAIL}.</p></details>
   <details><summary>¿Cuesta dinero?</summary><p>No. Víbora es gratis. Los millones (M) del juego son ficticios: no se compran ni se cambian por dinero.</p></details>
   <p class="sub" style="font-size:13px"><button type="button" class="lnk" data-info="terminos">Términos de uso</button> · <button type="button" class="lnk" data-info="privacidad">Privacidad</button></p>`,
 terminos:()=>`<h3>Términos de uso</h3><p class="sub">Versión del ${fechaLegal()}</p>
@@ -1269,7 +1270,7 @@ privacidad:()=>`<h3>Política de privacidad</h3><p class="sub">Versión del ${fe
   <h4>Para qué y por qué</h4><ul><li>Para que puedas jugar: es necesario para darte el servicio que aceptas en los términos.</li><li>Para enviarte avisos al móvil: solo con tu consentimiento, y puedes quitarlo cuando quieras.</li><li>Para moderar el chat, evitar abusos y mejorar la app con estadísticas: por nuestro interés legítimo.</li></ul>
   <p>No vendemos tus datos ni hacemos publicidad personalizada con ellos.</p>
   <h4>Quién los ve</h4><p>Tu nombre, tu foto, tu equipo, tus puntos y tus mensajes del chat de la liga los ven los mánagers de tus ligas. Los chats privados, solo las dos personas. Usamos estos proveedores para que la app funcione: Supabase (base de datos, cuentas y fotos), GitHub Pages (web), OneSignal (notificaciones), Google (inicio de sesión y tipos de letra) y GoatCounter (estadísticas). Alguno puede tratar datos fuera de la UE, con las garantías que exige el RGPD.</p>
-  <h4>Cuánto tiempo</h4><p>Mientras tengas tu cuenta. Puedes borrarla tú mismo cuando quieras desde la app (menú ☰ → «Borrar mi cuenta»): tu perfil, tu foto, tus equipos y tus mensajes se eliminan al momento. Si lo prefieres, escríbenos y la borramos en un plazo máximo de 30 días, salvo lo que la ley nos obligue a guardar.</p>
+  <h4>Cuánto tiempo</h4><p>Mientras tengas tu cuenta. Puedes borrarla tú mismo cuando quieras desde la app (menú ☰ → tu nombre → «Borrar mi cuenta»): tu perfil, tu foto, tus equipos y tus mensajes se eliminan al momento. Si lo prefieres, escríbenos y la borramos en un plazo máximo de 30 días, salvo lo que la ley nos obligue a guardar.</p>
   <h4>Tus derechos</h4><p>Puedes pedir acceder a tus datos, corregirlos, borrarlos, llevártelos, oponerte o limitar su uso escribiendo a ${VIBORA_MAIL}. Si no estás conforme, puedes reclamar ante la Agencia Española de Protección de Datos (aepd.es).</p>
   <h4>Menores</h4><p>Víbora es para mayores de 14 años.</p>`};
 /* Textos largos en inglés: se escriben enteros (no se traducen palabra a palabra) */
@@ -1287,9 +1288,9 @@ contacto:()=>`<h3>Contact and help</h3>
   <a class="btn pri mailbtn" href="mailto:${VIBORA_MAIL}">✉️ ${VIBORA_MAIL}</a>
   <h4>FAQ</h4>
   <details><summary>How do I make sure I don't lose my account?</summary><p>If you joined without an email, your account only lives on that phone. Save it with Google or your email from “My leagues” and you can sign in from anywhere.</p></details>
-  <details><summary>How do I change my photo?</summary><p>In the menu, “Change my photo”, or tap your photo in “My leagues”.</p></details>
+  <details><summary>How do I change my photo?</summary><p>Open the menu ☰ and tap your name at the top to go to your profile. You can also tap your photo in “My leagues”.</p></details>
   <details><summary>How do I report a message or a photo?</summary><p>Tap the message in the chat, or open the manager's card from the standings, and press “Report”.</p></details>
-  <details><summary>I want to delete my account or my data</summary><p>Open the menu ☰ and tap “Delete my account”. It is deleted straight away. You can also email us at ${VIBORA_MAIL}.</p></details>
+  <details><summary>I want to delete my account or my data</summary><p>Open the menu ☰, tap your name at the top and, in your profile, tap “Delete my account”. It is deleted straight away. You can also email us at ${VIBORA_MAIL}.</p></details>
   <details><summary>Does it cost money?</summary><p>No. Víbora is free. The in-game millions (M) are fictional: you can't buy them or exchange them for money.</p></details>
   <p class="sub" style="font-size:13px"><button type="button" class="lnk" data-info="terminos">Terms of use</button> · <button type="button" class="lnk" data-info="privacidad">Privacy</button></p>`,
 terminos:()=>`<h3>Terms of use</h3><p class="sub">Version of ${fechaLegal()}</p>
@@ -1314,7 +1315,7 @@ privacidad:()=>`<h3>Privacy policy</h3><p class="sub">Version of ${fechaLegal()}
   <h4>Why and on what basis</h4><ul><li>So you can play: it is needed to provide the service you accept in the terms.</li><li>To send you notifications: only with your consent, which you can withdraw at any time.</li><li>To moderate the chat, prevent abuse and improve the app with statistics: our legitimate interest.</li></ul>
   <p>We don't sell your data or use it for personalised advertising.</p>
   <h4>Who sees it</h4><p>Your name, photo, squad, points and league chat messages are seen by the managers in your leagues. Private chats, only by the two people. We use these providers to run the app: Supabase (database, accounts and photos), GitHub Pages (website), OneSignal (notifications), Google (sign-in and fonts) and GoatCounter (statistics). Some may process data outside the EU, with the safeguards required by the GDPR.</p>
-  <h4>How long</h4><p>As long as you have your account. You can delete it yourself at any time from the app (menu ☰ → “Delete my account”): your profile, photo, squads and messages are deleted straight away. If you prefer, write to us and we will delete it within 30 days, except what the law requires us to keep.</p>
+  <h4>How long</h4><p>As long as you have your account. You can delete it yourself at any time from the app (menu ☰ → your name → “Delete my account”): your profile, photo, squads and messages are deleted straight away. If you prefer, write to us and we will delete it within 30 days, except what the law requires us to keep.</p>
   <h4>Your rights</h4><p>You can ask to access, correct, delete or take your data with you, object to or restrict its use by writing to ${VIBORA_MAIL}. If you are not satisfied, you can complain to the Spanish Data Protection Agency (aepd.es).</p>
   <h4>Minors</h4><p>Víbora is for people aged 14 and over.</p>`};
 
@@ -1365,15 +1366,16 @@ function menuAbrir(){const r=route().v,yo=typeof mx!=='undefined'&&mx.perfil?mx.
   const it=(h,i,t,act)=>`<a href="${h}"${act?' aria-current="page"':''}><i>${i}</i>${t}</a>`;
   const el=document.createElement('div');el.className='menu';el.setAttribute('role','dialog');el.setAttribute('aria-label','Menú');
   const sec=t=>`<p class="peq" style="padding:10px 10px 2px;text-transform:uppercase;letter-spacing:1px;font-size:11px;font-weight:700">${t}</p>`;
-  el.innerHTML=`<nav class="in"><div class="cab"><div><b>Víbora Fantasy</b>${yo?`<small>${esc(yo)}</small>`:''}</div><button type="button" class="hbtn" data-menu="cerrar" aria-label="Cerrar">✕</button></div>
-    ${SUPA?sec('Fantasy')+it('#fantasy',MIC.ligas,'Mis ligas',r==='fantasy')+(yo?`<button type="button" class="it" data-menu="foto"><i>${MIC.foto}</i>${mx.perfil.foto_v?'Cambiar mi foto':'Poner mi foto'}</button><button type="button" class="it" data-menu="borrar"><i>${MIC.borrar}</i>Borrar mi cuenta</button>`:'')+`<button type="button" class="it" data-menu="como"><i>${MIC.como}</i>Cómo se juega</button>`:''}
+  const yoId=yo&&mx.ses&&mx.ses.user?mx.ses.user.id:null;
+  el.innerHTML=`<nav class="in"><div class="cab">${yo?`<button type="button" class="yo" data-menu="perfil" aria-label="Mi perfil">${mxAv(yo,yoId)}<span><b>${esc(yo)}</b><small>Mi perfil ›</small></span></button>`:`<div><b>Víbora Fantasy</b></div>`}<button type="button" class="hbtn" data-menu="cerrar" aria-label="Cerrar">✕</button></div>
+    ${SUPA?sec('Fantasy')+it('#fantasy',MIC.ligas,'Mis ligas',r==='fantasy')+`<button type="button" class="it" data-menu="como"><i>${MIC.como}</i>Cómo se juega</button>`:''}
     ${sec('Pádel profesional')}
+    ${it('#buscar',MIC.buscar,'Buscar jugador',r==='buscar')}
     ${it('#inicio',MIC.resultados,'Resultados y partidos',r==='inicio'||r==='partido')}
     ${it('#torneos',MIC.torneos,'Torneos y calendario',r==='torneos'||r==='torneo')}
     ${it('#ranking',MIC.ranking,'Ranking',r==='ranking'||r==='jugador'||r==='pareja')}
-    ${it('#records',MIC.records,'Récords',r==='records')}
     ${it('#favoritos',MIC.favoritos,'Favoritos',r==='favoritos')}
-    ${it('#buscar',MIC.buscar,'Buscar jugador',r==='buscar')}
+    ${it('#records',MIC.records,'Récords',r==='records')}
     ${sec('Víbora')}
     <button type="button" class="it" data-menu="quienes"><i>${MIC.quienes}</i>¿Quiénes somos?</button>
     <button type="button" class="it" data-menu="contacto"><i>${MIC.contacto}</i>Contacto y ayuda</button>
@@ -1381,7 +1383,7 @@ function menuAbrir(){const r=route().v,yo=typeof mx!=='undefined'&&mx.perfil?mx.
     <button type="button" class="it" data-menu="tema"><i>${MIC.tema}</i>Aspecto e idioma</button>
     <div class="sep"></div><p class="peq">App no oficial de aficionados, sin relación con Premier Padel ni con la FIP.</p><p class="peq" style="padding-top:0"><button type="button" class="lnk" data-menu="terminos">Términos de uso</button> · <button type="button" class="lnk" data-menu="privacidad">Privacidad</button></p></nav>`;
   el.addEventListener('click',e=>{const b=e.target.closest('[data-menu]');if(e.target===el||e.target.closest('a')||b){el.remove();
-    if(b&&b.dataset.menu==='tema')temaAbrir();if(b&&['quienes','contacto','terminos','privacidad'].includes(b.dataset.menu))infoAbrir(b.dataset.menu);if(b&&b.dataset.menu==='como')infoAbrir('reglas');if(b&&(b.dataset.menu==='foto'||b.dataset.menu==='borrar')){if(route().v!=='fantasy')location.hash='#fantasy';mxAccion('perfil',b.dataset.menu==='borrar'?{dataset:{borrar:1}}:null)}}});
+    if(b&&b.dataset.menu==='tema')temaAbrir();if(b&&['quienes','contacto','terminos','privacidad'].includes(b.dataset.menu))infoAbrir(b.dataset.menu);if(b&&b.dataset.menu==='como')infoAbrir('reglas');if(b&&b.dataset.menu==='perfil'){if(route().v!=='fantasy')location.hash='#fantasy';mxAccion('perfil',null)}}});
   document.body.appendChild(el)}
 /* ---------- Bienvenida: qué es el juego, en 4 pantallas con dibujo (la primera vez y desde «Cómo se juega») ---------- */
 /* jugadores de ejemplo: los mejores del ranking masculino con foto */
@@ -1655,7 +1657,7 @@ async function mxCargar(){if(!mx.sb)return;
     else{let ult=null;try{ult=localStorage.getItem('vibora-liga')}catch(e){}if(ult&&mx.ligas.some(l=>l.id===ult))await mxAbrir(ult)}}
   rerender();if(mx.perfil)setTimeout(avisoFinals,300)}
 async function mxLigas(){const r=await mx.sb.rpc('m_mis_ligas');mx.ligas=r.data||[]}
-async function mxAbrir(id,tab){const r=await mx.sb.rpc('m_liga',{p_liga:id});if(r.error){fxMsg(r.error.message);return}
+async function mxAbrir(id,tab){mx.salirP=0;const r=await mx.sb.rpc('m_liga',{p_liga:id});if(r.error){fxMsg(r.error.message);return}
   mx.L=r.data;mx.liga=id;mx.vista='liga';if(tab)mx.tab=tab;mx.sel=null;
   const a=mx.L.alineacion||{jugadores:[],capitan:null},j=(a.jugadores||[]).filter(x=>mxMio(x));
   const guardada=a.capitan&&j.includes(a.capitan)?[a.capitan,...j.filter(x=>x!==a.capitan)]:j;
@@ -1840,7 +1842,11 @@ function mxTabClas(){const L=mx.L,ts=mxTorneos();let sel=mx.tor;if(sel!=='total'
   <div style="display:flex;justify-content:space-between;padding:0 12px" class="mxlbl"><span>Mánager</span><span>${sel==='total'?'Total':'Puntos en '+esc((tn||'').replace(/ 20\d\d$/,''))}</span></div>
   <div style="display:flex;flex-direction:column;gap:8px">${filas.map(f=>{const pos=1+new Set(filas.filter(g=>Math.round(g.pts)>Math.round(f.pts)).map(g=>Math.round(g.pts))).size;
     return `<button type="button" class="mxrow${f.m.id===L.yo.id?' yo':''}" data-mxriv="${f.m.id}"><span class="n">${pos}</span>${mxAv(f.m.nombre,f.m.id)}<span class="tx"><b>${esc(f.m.nombre)}${f.m.id===L.yo.id?' (tú)':''}${f.m.id===L.liga.creador?' <span title="Creó la liga">👑</span>':''}</b><small>${f.m.jugadores.length} jugador${f.m.jugadores.length===1?'':'es'} · ${mxM(f.m.valor)}</small></span><span class="pt">${sel==='total'?'':'+'}${Math.round(f.pts)}</span></button>`}).join('')}</div>
-  ${!ts.length?`<p class="sub">Los puntos empiezan a contar cuando empiece el próximo torneo Premier. Las alineaciones se bloquean ese día.</p>`:''}`}
+  ${!ts.length?`<p class="sub">Los puntos empiezan a contar cuando empiece el próximo torneo Premier. Las alineaciones se bloquean ese día.</p>`:''}${mxSalirHtml()}`}
+/* salir de la liga: botón rojo y confirmación en dos pasos */
+function mxSalirHtml(){const n=esc(mx.L.liga.nombre);
+  return !mx.salirP?`<button type="button" class="btn rojo" data-mx="salirliga" style="align-self:stretch;margin-top:18px">🚪 Salir de la liga</button>`
+   :`<div class="mxechar fin" id="mxsalir" style="margin-top:18px"><b>¿Seguro que quieres salir de «${n}»?</b><p>Perderás tu plantilla, tu dinero y tus puntos en esta liga, y tus jugadores vuelven a quedar libres. <b>No se puede deshacer.</b></p><div class="mxtwo"><button type="button" class="btn" data-mx="salirliga-no">Cancelar</button><button type="button" class="btn rojo" data-mx="salirliga-ok">Sí, salir</button></div></div>`}
 function mxValida(j){const n={R:0,D:0,M:0,F:0};j.forEach(i=>{n[mxLado(i)]++;n[mxGen(i)]++});const X=mx.L.liga.genero==='X';
   /* ok: se puede guardar (también incompleta); full: las 4 posiciones cubiertas */
   return{n,ok:j.length>=1&&n.R<=2&&n.D<=2&&(!X||n.M<=2&&n.F<=2),full:j.length===4&&n.R===2&&n.D===2&&(!X||n.M===2&&n.F===2),X}}
@@ -1959,7 +1965,7 @@ function mxTabVest(){const L=mx.L,act=mx.todo?L.actividad:L.actividad.slice(0,5)
     const ico=ph?`<span class="dup"><span class="j" style="background-image:url('${ph}')"></span>${a.quien_id?mxAv(a.quien,a.quien_id):''}</span>`:a.quien_id&&a.tipo!=='mercado'?mxAv(a.quien,a.quien_id,'act'):`<span class="em">${i}</span>`;
     return `<div>${ico}<span>${t}</span><span class="t">${hace(a.cuando)}</span></div>`}).join('')||'<span class="sub">Todavía no ha pasado nada.</span>'}
   ${!mx.todo&&L.actividad.length>5?'<button type="button" class="btn" data-mx="todo" style="align-self:center">Ver toda la actividad</button>':''}</div>
-  <button type="button" class="btn no" data-mx="salirliga" style="align-self:center;margin-top:8px">Salir de la liga</button>`}
+  ${mxSalirHtml()}`}
 const mxPend=()=>mx.L&&mx.L.ofertas?mx.L.ofertas.filter(o=>o.para===mx.L.yo.id&&o.estado==='pendiente'):[];
 
 /* Hojas (paneles que suben desde abajo) */
@@ -2252,8 +2258,9 @@ async function mxAccion(a,x){const L=mx.L,h=mx.hoja,id=h&&h.id;
   if(a==='echar'||a==='echar-sig'||a==='echar-no'){if(!h)return;h.echar=a==='echar'?1:a==='echar-sig'?2:0;mxHojaPintar();const c=document.getElementById('mxechar');if(c)c.scrollIntoView({block:'center',behavior:'smooth'});return}
   if(a==='echar-ok'){const m=L.miembros.find(z=>z.id===x.dataset.u);if(!m||!h||h.echar!==2)return;
     if(await mxRpc('m_echar',{p_liga:mx.liga,p_user:m.id},m.nombre+' ya no está en la liga')){mx.hoja=null;await mxRecargar()}return}
-  if(a==='salirliga'){if(!confirm('¿Salir de esta liga? Perderás tu plantilla y tus puntos en ella. No se puede deshacer.'))return;
-    if(await mxRpc('m_salir',{p_liga:mx.liga},'Has salido de la liga')){mx.vista='inicio';mx.L=null;mx.liga=null;try{localStorage.removeItem('vibora-liga')}catch(e){}await mxLigas();rerender()}return}
+  if(a==='salirliga'||a==='salirliga-no'){mx.salirP=a==='salirliga'?1:0;rerender();const c=document.getElementById('mxsalir');if(c)c.scrollIntoView({block:'center',behavior:'smooth'});return}
+  if(a==='salirliga-ok'){if(!mx.salirP)return;mx.salirP=0;
+    if(await mxRpc('m_salir',{p_liga:mx.liga},'Has salido de «'+mx.L.liga.nombre+'»')){mx.vista='inicio';mx.L=null;mx.liga=null;try{localStorage.removeItem('vibora-liga')}catch(e){}await mxLigas();rerender()}return}
   if(a==='clausula'){const reg=mxReg(id);if(!confirm(`¿Pagar ${mxM(reg.clausula)} y quedarte a ${mxNom(id)} ahora mismo?`))return;const r=await mxRpc('m_pagar_clausula',{p_liga:mx.liga,p_jugador:id});if(r){toast('💥 ¡Clausulazo! '+mxNom(id)+' es tuyo');mx.hoja=null;await mxRecargar()}return}}
 function mxTocar(id){const L=mx.L;if(!L)return;
   if(mx.tab==='plan'&&!mxFin()&&mx.sub==='ali'&&mxMio(id)&&!(L.estado&&L.estado.bloqueado)){const j=mx.borr.j,s=mx.sel;
