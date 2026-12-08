@@ -1610,18 +1610,6 @@ begin
       '🔒 Los clausulazos cierran a las ' || to_char((e.proximo_bloqueo - interval '24 hours') at time zone 'Europe/Madrid', 'HH24:MI'),
       'Últimas horas para robar jugadores con un clausulazo. Después, hasta el torneo, solo se ficha en el mercado.');
   end if;
-  -- Antes de cada torneo: a quien tiene la alineación incompleta (6 h antes del bloqueo)
-  if e.proximo_bloqueo is not null and not e.bloqueado
-     and now() between e.proximo_bloqueo - interval '6 hours' and e.proximo_bloqueo
-     and not exists (select 1 from m_avisos_prog where clave = 'alinea-' || e.proximo_bloqueo) then
-    insert into m_avisos_prog (clave) values ('alinea-' || e.proximo_bloqueo);
-    perform m_push((select array_agg(distinct m.user_id) from m_miembros m join m_ligas lg on lg.id = m.liga
-                     where coalesce(array_length((select a.jugadores from m_alineacion a where a.liga = m.liga and a.user_id = m.user_id), 1), 0)
-                           < case when lg.formato = 'finals' then 2 else 4 end),
-      '🏆 El torneo empieza en unas horas',
-      'Te faltan jugadores en tu alineación y los huecos suman 0. Complétala antes de que se bloquee a las '
-        || to_char(e.proximo_bloqueo at time zone 'Europe/Madrid', 'HH24:MI') || '.');
-  end if;
   -- Sobre sin abrir 24 h después de entrar en la liga (una vez por liga)
   for r in select m.liga, m.user_id, lg.nombre from m_miembros m join m_ligas lg on lg.id = m.liga
            where not m.sobre_visto and m.unido < now() - interval '24 hours'
