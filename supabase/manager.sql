@@ -1592,11 +1592,44 @@ language sql security definer set search_path = public as $$
 $$;
 
 -- Reloj: lo llama pg_cron cada minuto. Cierra los mercados a su hora y manda los avisos con hora.
+create table if not exists public.m_avisos_prog (clave text primary key, enviado timestamptz not null default now());
+alter table public.m_avisos_prog enable row level security;
 create or replace function public.m_tick() returns void
 language plpgsql security definer set search_path = public as $$
 declare l record; e m_estado; r record;
 begin
   perform m_procesar_todas();
+  -- ===== Avisos programados (cada uno sale una sola vez: queda apuntado en m_avisos_prog) =====
+  select * into e from m_estado where id = 1;
+  -- Finals: «los clausulazos cierran a las …» (en las 8 h antes del cierre, que es 24 h antes del torneo)
+  if m_modo() = 'finals' and e.proximo_bloqueo is not null
+     and now() between e.proximo_bloqueo - interval '32 hours' and e.proximo_bloqueo - interval '24 hours'
+     and not exists (select 1 from m_avisos_prog where clave = 'clausulas-' || e.proximo_bloqueo) then
+    insert into m_avisos_prog (clave) values ('clausulas-' || e.proximo_bloqueo);
+    perform m_push((select array_agg(distinct m.user_id) from m_miembros m join m_ligas lg on lg.id = m.liga where lg.formato = 'finals' and lg.clausulas),
+      '🔒 Los clausulazos cierran a las ' || to_char((e.proximo_bloqueo - interval '24 hours') at time zone 'Europe/Madrid', 'HH24:MI'),
+      'Últimas horas para robar jugadores con un clausulazo. Después, hasta el torneo, solo se ficha en el mercado.');
+  end if;
+  -- Antes de cada torneo: a quien tiene la alineación incompleta (6 h antes del bloqueo)
+  if e.proximo_bloqueo is not null and not e.bloqueado
+     and now() between e.proximo_bloqueo - interval '6 hours' and e.proximo_bloqueo
+     and not exists (select 1 from m_avisos_prog where clave = 'alinea-' || e.proximo_bloqueo) then
+    insert into m_avisos_prog (clave) values ('alinea-' || e.proximo_bloqueo);
+    perform m_push((select array_agg(distinct m.user_id) from m_miembros m join m_ligas lg on lg.id = m.liga
+                     where coalesce(array_length((select a.jugadores from m_alineacion a where a.liga = m.liga and a.user_id = m.user_id), 1), 0)
+                           < case when lg.formato = 'finals' then 2 else 4 end),
+      '🏆 El torneo empieza en unas horas',
+      'Te faltan jugadores en tu alineación y los huecos suman 0. Complétala antes de que se bloquee a las '
+        || to_char(e.proximo_bloqueo at time zone 'Europe/Madrid', 'HH24:MI') || '.');
+  end if;
+  -- Sobre sin abrir 24 h después de entrar en la liga (una vez por liga)
+  for r in select m.liga, m.user_id, lg.nombre from m_miembros m join m_ligas lg on lg.id = m.liga
+           where not m.sobre_visto and m.unido < now() - interval '24 hours'
+             and not exists (select 1 from m_avisos_prog x where x.clave = 'sobre-' || m.liga || '-' || m.user_id) limit 300 loop
+    insert into m_avisos_prog (clave) values ('sobre-' || r.liga || '-' || r.user_id) on conflict do nothing;
+    perform m_push(array[r.user_id], '🎁 Tu sobre sigue cerrado',
+      'En «' || r.nombre || '» tienes un sobre sin abrir con tu primer jugador. ¡Ábrelo y empieza a fichar!');
+  end loop;
   -- «Tu giro diario está listo»: un aviso por mánager (aunque esté en varias ligas), una vez por giro
   for r in select m.user_id, (array_agg(lg.nombre order by m.giro_ult))[1] as liga, count(*) as n
            from m_miembros m join m_ligas lg on lg.id = m.liga
