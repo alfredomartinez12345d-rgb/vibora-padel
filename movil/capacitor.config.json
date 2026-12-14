@@ -1,0 +1,17 @@
+{
+  "appId": "com.viborafantasy.app",
+  "appName": "Víbora Fantasy",
+  "webDir": "www",
+  "server": {
+    "url": "https://alfredomartinez12345d-rgb.github.io/vibora-padel/",
+    "errorPath": "sin-conexion.html",
+    "allowNavigation": ["alfredomartinez12345d-rgb.github.io", "*.supabase.co", "media.padelapi.org"]
+  },
+  "backgroundColor": "#0A1120",
+  "android": { "allowMixedContent": false },
+  "ios": { "contentInset": "automatic", "scheme": "Vibora Fantasy" },
+  "plugins": {
+    "SplashScreen": { "launchShowDuration": 1200, "backgroundColor": "#0A1120", "showSpinner": false, "androidScaleType": "CENTER_CROP" },
+    "StatusBar": { "style": "DARK", "backgroundColor": "#0A1120", "overlaysWebView": false }
+  }
+}
