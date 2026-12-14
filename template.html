@@ -1075,7 +1075,10 @@ function palaCard(p){const pala=palaOf(p);if(!pala)return '';
 if('serviceWorker' in navigator&&(location.protocol==='https:'||location.hostname==='localhost'))navigator.serviceWorker.register('sw.js').catch(()=>{});
 let instEv=null,instHide=false;
 try{instHide=localStorage.getItem('vibora-inst')==='no'}catch(e){}
-const standalone=()=>matchMedia('(display-mode: standalone)').matches||navigator.standalone===true;
+/* App de App Store / Google Play (Capacitor): la misma web dentro de la app, con plugins nativos */
+const CAP=window.Capacitor,NATIVO=!!(CAP&&CAP.isNativePlatform&&CAP.isNativePlatform()),PLAT=NATIVO?CAP.getPlatform():'web';
+const capP=n=>NATIVO&&CAP.Plugins?CAP.Plugins[n]:null,NAT_REDIR='com.viborafantasy.app://login';
+const standalone=()=>NATIVO||matchMedia('(display-mode: standalone)').matches||navigator.standalone===true;
 const isIOS=/iphone|ipad|ipod/i.test(navigator.userAgent);
 window.addEventListener('beforeinstallprompt',e=>{e.preventDefault();instEv=e;if(route().v==='inicio'){document.getElementById('app').className='noanim';render()}});
 window.addEventListener('appinstalled',()=>{gcEvent('app-instalada','App instalada');instEv=null;instHide=true;render()});
@@ -1095,6 +1098,7 @@ function loadOS(){if(osReady)return osReady;
 function toast(msg){let el=document.getElementById('toast');if(!el){el=document.createElement('div');el.id='toast';el.setAttribute('role','status');document.body.appendChild(el)}
   el.textContent=msg;el.classList.add('on');clearTimeout(el._t);el._t=setTimeout(()=>el.classList.remove('on'),4200)}
 async function togglePush(id){const p=P[id];if(!p)return;
+  if(NATIVO){toast('En la app, activa los avisos desde tu liga del fantasy (🔔).');return}
   if(isIOS&&!standalone()){toast('En iPhone, primero instala Víbora: en Safari, Compartir → «Añadir a pantalla de inicio». Después actívalos desde la app.');return}
   if(!('Notification' in window)){toast('Este navegador no permite avisos.');return}
   let OS;try{OS=await loadOS()}catch(e){toast('No se han podido cargar los avisos. Prueba de nuevo en un momento.');return}
@@ -1658,6 +1662,7 @@ async function mxCargar(){if(!mx.sb)return;
   mx.J={};(j.data||[]).forEach(r=>mx.J[r.id]={...r,valor:+r.valor});mx.est=e.data||{};mx.modo=(md&&md.data)||'normal';
   if(!mx.ses){mx.perfil=null;rerender();return}
   const pf=await mx.sb.from('perfiles').select('*').eq('id',mx.ses.user.id).maybeSingle();mx.perfil=pf.data||null;
+  if(NATIVO&&mxPushOn())natPushRegistrar(false).catch(()=>{});   /* el token del móvil puede cambiar: se vuelve a apuntar al abrir */
   if(mx.perfil){try{const eq=await mx.sb.from('equipos').select('user_id').eq('user_id',mx.ses.user.id).maybeSingle();mx.antiguo=!!(eq&&eq.data)}catch(e){mx.antiguo=false}}
   if(mx.perfil&&PUSH_APP&&mxPushOn())loadOS().then(OS=>OS.login(mx.ses.user.id)).catch(()=>{});
   if(mx.perfil){await mxLigas();const c=codigoHash();
@@ -1744,10 +1749,38 @@ function mxClas(tor){const L=mx.L;return L.miembros.map(m=>{const fs=L.fotos.fil
 /* Acceso con Google / Apple */
 const OA_ICON={google:'<svg width="18" height="18" viewBox="0 0 48 48" aria-hidden="true"><path fill="#FFC107" d="M43.6 20.5H42V20H24v8h11.3C33.7 32.7 29.2 36 24 36c-6.6 0-12-5.4-12-12s5.4-12 12-12c3.1 0 5.8 1.2 7.9 3.1l5.7-5.7C34 6.1 29.3 4 24 4 12.9 4 4 12.9 4 24s8.9 20 20 20 20-8.9 20-20c0-1.3-.1-2.4-.4-3.5z"/><path fill="#FF3D00" d="m6.3 14.7 6.6 4.8C14.7 15.1 19 12 24 12c3.1 0 5.8 1.2 7.9 3.1l5.7-5.7C34 6.1 29.3 4 24 4 16.3 4 9.7 8.3 6.3 14.7z"/><path fill="#4CAF50" d="M24 44c5.2 0 9.9-2 13.4-5.2l-6.2-5.2C29.2 35.1 26.7 36 24 36c-5.2 0-9.6-3.3-11.3-7.9l-6.5 5C9.5 39.6 16.2 44 24 44z"/><path fill="#1976D2" d="M43.6 20.5H42V20H24v8h11.3c-.8 2.2-2.2 4.2-4.1 5.6l6.2 5.2C37 39.2 44 34 44 24c0-1.3-.1-2.4-.4-3.5z"/></svg>',
   apple:'<svg width="17" height="17" viewBox="0 0 24 24" aria-hidden="true" fill="currentColor"><path d="M16.4 12.6c0-2.6 2.1-3.8 2.2-3.9-1.2-1.8-3.1-2-3.7-2-1.6-.2-3.1.9-3.9.9s-2-.9-3.4-.9c-1.7 0-3.3 1-4.2 2.6-1.8 3.1-.5 7.7 1.3 10.2.9 1.2 1.9 2.6 3.2 2.6 1.3-.1 1.8-.8 3.3-.8s2 .8 3.4.8c1.4 0 2.3-1.3 3.1-2.5 1-1.4 1.4-2.8 1.4-2.9-.1 0-2.7-1-2.7-4.1ZM13.9 4.9c.7-.9 1.2-2 1-3.2-1 .1-2.3.7-3 1.6-.7.8-1.2 2-1.1 3.1 1.2.1 2.4-.6 3.1-1.5Z"/></svg>'};
-const mxOAuthBtns=(acc,txt='Continuar con')=>OAUTH.map(p=>`<button type="button" class="btn" data-${acc}="${p}" style="align-self:stretch;display:flex;gap:10px;justify-content:center;align-items:center;padding:12px">${OA_ICON[p]}${txt} ${p==='google'?'Google':'Apple'}</button>`).join('');
-async function mxOAuth(p,vincular){const redirectTo=location.origin+location.pathname;   /* sin «#…»: Supabase añade su respuesta con otra «#» */
+const oauthLista=acc=>NATIVO&&PLAT==='ios'&&acc!=='oauthlink'?[...new Set([...OAUTH,'apple'])]:OAUTH.filter(p=>!(NATIVO&&p==='apple'&&PLAT!=='ios'));
+const mxOAuthBtns=(acc,txt='Continuar con')=>oauthLista(acc).map(p=>`<button type="button" class="btn" data-${acc}="${p}" style="align-self:stretch;display:flex;gap:10px;justify-content:center;align-items:center;padding:12px">${OA_ICON[p]}${txt} ${p==='google'?'Google':'Apple'}</button>`).join('');
+async function mxOAuth(p,vincular){if(NATIVO){try{await mxOAuthNativo(p,vincular)}catch(e){if(!/cancel/i.test((e&&e.message)||''))fxMsg((e&&e.message)||'No se ha podido conectar. Prueba de nuevo.')}return}
+  const redirectTo=location.origin+location.pathname;   /* sin «#…»: Supabase añade su respuesta con otra «#» */
   const r=vincular?await mx.sb.auth.linkIdentity({provider:p,options:{redirectTo}}):await mx.sb.auth.signInWithOAuth({provider:p,options:{redirectTo}});
   if(r.error)fxMsg(r.error.message||'No se ha podido conectar. Prueba de nuevo.');else gcEvent('fantasy/'+(vincular?'vincula-':'entra-')+p,'Fantasy: '+p)}
+
+/* En la app: Apple con su ventana nativa (iPhone) y Google en el navegador del móvil, que vuelve a la app por com.viborafantasy.app://login */
+const hex=b=>Array.from(new Uint8Array(b),x=>x.toString(16).padStart(2,'0')).join('');
+async function mxOAuthNativo(p,vincular){
+  if(p==='apple'&&PLAT==='ios'){const AP=capP('SignInWithApple');if(!AP)throw new Error('Actualiza la app para entrar con Apple.');
+    const raw=hex(crypto.getRandomValues(new Uint8Array(16))),h=hex(await crypto.subtle.digest('SHA-256',new TextEncoder().encode(raw)));
+    const a=await AP.authorize({clientId:'com.viborafantasy.app',redirectURI:location.origin,scopes:'email name',nonce:h});
+    const r=await mx.sb.auth.signInWithIdToken({provider:'apple',token:a.response.identityToken,nonce:raw});if(r.error)throw r.error;
+    gcEvent('fantasy/entra-apple-app','Fantasy: apple (app)');return}
+  const opt={redirectTo:NAT_REDIR,skipBrowserRedirect:true};
+  const r=vincular?await mx.sb.auth.linkIdentity({provider:p,options:opt}):await mx.sb.auth.signInWithOAuth({provider:p,options:opt});
+  if(r.error)throw r.error;await capP('Browser').open({url:r.data.url,presentationStyle:'popover'});
+  gcEvent('fantasy/'+(vincular?'vincula-':'entra-')+p+'-app','Fantasy: '+p+' (app)')}
+async function natVuelta(u){if(!u||u.indexOf(NAT_REDIR)!==0)return;try{await capP('Browser').close()}catch(e){}
+  const q=new URLSearchParams(u.split('#')[1]||u.split('?')[1]||''),err=q.get('error_description'),at=q.get('access_token'),rt=q.get('refresh_token');
+  if(err){fxMsg('No se ha podido entrar: '+err.replace(/\+/g,' '));return}
+  if(at&&rt){if(!mx.sb)await mxInit();const s=await mx.sb.auth.setSession({access_token:at,refresh_token:rt});if(s.error)fxMsg(s.error.message);else location.hash='#fantasy'}}
+/* Avisos nativos: el móvil da su token (APNs en iPhone, FCM en Android) y Supabase lo apunta en OneSignal con el id del mánager */
+async function natPushRegistrar(pedir){const PN=capP('PushNotifications');if(!PN)throw new Error('sin plugin');
+  let p=await PN.checkPermissions();if(p.receive!=='granted'&&pedir)p=await PN.requestPermissions();
+  if(p.receive!=='granted')return false;
+  const tok=await new Promise((res,rej)=>{PN.addListener('registration',t=>res(t.value));PN.addListener('registrationError',e=>rej(new Error(e.error||'registro')));PN.register();setTimeout(()=>rej(new Error('tiempo')),20000)});
+  const r=await mx.sb.rpc('m_push_movil',{p_token:tok,p_tipo:PLAT});if(r.error)throw r.error;return true}
+if(NATIVO){const A=capP('App'),PN=capP('PushNotifications');
+  A&&A.addListener('appUrlOpen',ev=>natVuelta(ev&&ev.url));
+  PN&&PN.addListener('pushNotificationActionPerformed',()=>{location.hash='#fantasy'})}
 
 /* Mi foto de perfil: se elige (cámara o galería), se recorta cuadrada a 320 px y se sube a Storage */
 /* ---------- Invita y gana: código de amigo (se escribe a mano) y giros extra ---------- */
@@ -2148,8 +2181,13 @@ function mxPujaHtml(id,min){const L=mx.L,yo=mxYo(),mia=L.pujas.find(p=>p.jugador
 const mxPushOn=()=>{try{return localStorage.getItem('vibora-fxpush')==='1'}catch(e){return false}};
 async function mxPushToggle(){if(!PUSH_APP){toast('Los avisos no están disponibles.');return}
   const on=mxPushOn();
-  if(!on){if(isIOS&&!standalone()){toast('En iPhone, primero instala Víbora: en Safari, Compartir → «Añadir a pantalla de inicio». Después actívalos desde la app.');return}
+  if(!on&&!NATIVO){if(isIOS&&!standalone()){toast('En iPhone, primero instala Víbora: en Safari, Compartir → «Añadir a pantalla de inicio». Después actívalos desde la app.');return}
     if(!('Notification' in window)){toast('Este navegador no permite avisos.');return}}
+  if(!on&&NATIVO){try{if(!await natPushRegistrar(true)){toast('Los avisos están bloqueados. Actívalos en los ajustes del móvil para Víbora Fantasy.');return}
+      const r=await mx.sb.rpc('m_avisos_set',{p_activo:true});if(r.error)throw r.error;
+      try{localStorage.setItem('vibora-fxpush','1')}catch(e){}toast('¡Listo! Te avisaremos de tus pujas, ofertas, cláusulas y del mercado.');gcEvent('fantasy/avisos-app','Fantasy: activa avisos (app)')}
+    catch(e){toast('No se han podido activar los avisos. Prueba de nuevo.')}
+    rerender();return}
   try{if(on){await mx.sb.rpc('m_avisos_set',{p_activo:false});try{localStorage.setItem('vibora-fxpush','0')}catch(e){}toast('Ya no recibirás avisos del fantasy.')}
     else{const OS=await loadOS();if(!OS.Notifications.permission)await OS.Notifications.requestPermission();
       if(!OS.Notifications.permission){toast('Los avisos están bloqueados. Actívalos en los ajustes del navegador para esta web.');return}

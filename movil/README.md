@@ -17,9 +17,10 @@ App nativa hecha con [Capacitor](https://capacitorjs.com): la misma web de Víbo
 | Proyecto iOS y Android, icono y pantalla de inicio | ✅ Hecho |
 | Compilación automática en GitHub (sin firmar) | ✅ Hecho |
 | Cuentas de Apple y Google | ⏳ Os toca a vosotros (abajo, paso a paso) |
-| Avisos push nativos (OneSignal) | ⏳ Pendiente |
-| «Iniciar sesión con Apple» | ⏳ Pendiente (Apple lo exige si hay login con Google) |
-| Login con Google en la app | ⏳ Pendiente: Google no deja iniciar sesión dentro de la app, hay que abrirlo en el navegador del móvil y volver |
+| Avisos push nativos (OneSignal) | ✅ Código hecho · falta configurar OneSignal y Firebase (abajo) |
+| «Iniciar sesión con Apple» (solo iPhone) | ✅ Código hecho · falta activarlo en Supabase (abajo) |
+| Login con Google en la app (se abre en el navegador del móvil y vuelve a la app) | ✅ Código hecho · falta una URL en Supabase (abajo) |
+| Funciones nuevas en la base de datos (`m_movil`, `m_push_movil`, `web_url` en `m_push`) | ⏳ En `supabase/manager.sql`, sin aplicar en producción |
 | Firma y subida a TestFlight y Google Play | ⏳ Pendiente de las cuentas |
 | Fichas de las tiendas (textos, capturas, privacidad) | ⏳ Pendiente |
 
@@ -52,6 +53,13 @@ Nunca peguéis contraseñas ni claves en el chat. Las claves se guardan en GitHu
 ### 4. Testers de Google (solo si la cuenta es personal)
 
 Hacen falta **12 personas con Android** apuntadas a la prueba cerrada durante **14 días seguidos**. Sacadlas de los mánagers de la beta: solo tienen que dar su correo de Google y aceptar la invitación.
+
+### 5. Configuración para avisos y logins (cuando tengáis las cuentas)
+
+- **Supabase → Authentication → URL Configuration → Redirect URLs:** añadir `com.viborafantasy.app://login` (vuelta del login con Google).
+- **Supabase → Authentication → Providers → Apple:** activarlo y poner `com.viborafantasy.app` en «Client IDs».
+- **Firebase** (gratis, para avisos en Android): crear un proyecto, añadir una app Android `com.viborafantasy.app` y descargar `google-services.json`. Me lo pasáis por GitHub (va en `movil/android/app/`). Sin este archivo, activar los avisos en Android hace que la app se cierre.
+- **OneSignal → Settings → Platforms:** añadir Apple iOS con la clave APNs (`.p8`, se crea en developer.apple.com → Keys) y Google Android con la cuenta de servicio de Firebase.
 
 ## Calendario
 
