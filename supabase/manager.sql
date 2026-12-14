@@ -259,7 +259,7 @@ language sql immutable as $$
     when 'patrimonio' then 150      -- (antiguo) valor del sobre + caja al entrar
     when 'caja_min'   then 10       -- (antiguo) caja mínima al entrar
     when 'caja_ini'   then 100      -- dinero para fichar al entrar
-    when 'inactivo_dias' then 21    -- días sin entrar para salir de una liga pública
+    when 'inactivo_dias' then 100   -- días sin entrar para salir de una liga pública (21; en pausa hasta el lanzamiento en las tiendas)
     when 'sobre_min'  then 45       -- valor mínimo del sobre inicial
     when 'sobre_max'  then 60       -- valor máximo del sobre inicial
     when 'liga_oferta' then 0.10    -- la liga ofrece por lo que está en venta: valor ± 10 %
