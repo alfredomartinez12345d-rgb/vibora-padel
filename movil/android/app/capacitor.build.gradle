@@ -8,7 +8,6 @@ android {
 }
 
 dependencies {
-    implementation project(':capacitor-community-apple-sign-in')
     implementation project(':capacitor-app')
     implementation project(':capacitor-browser')
     implementation project(':capacitor-haptics')
