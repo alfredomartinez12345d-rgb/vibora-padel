@@ -1,0 +1,27 @@
+{
+  "name": "vibora-fantasy-movil",
+  "private": true,
+  "version": "1.0.0",
+  "description": "Víbora Fantasy para App Store y Google Play (Capacitor)",
+  "scripts": {
+    "sync": "cap sync",
+    "iconos": "capacitor-assets generate --iconBackgroundColor '#0A1120' --splashBackgroundColor '#0A1120'"
+  },
+  "dependencies": {
+    "@capacitor-community/apple-sign-in": "^7.1.0",
+    "@capacitor/android": "^9.2.0",
+    "@capacitor/app": "^9.0.2",
+    "@capacitor/browser": "^9.0.2",
+    "@capacitor/core": "^9.2.0",
+    "@capacitor/haptics": "^9.0.0",
+    "@capacitor/ios": "^9.2.0",
+    "@capacitor/push-notifications": "^9.0.2",
+    "@capacitor/share": "^9.0.2",
+    "@capacitor/splash-screen": "^9.0.2",
+    "@capacitor/status-bar": "^9.0.2"
+  },
+  "devDependencies": {
+    "@capacitor/assets": "^4.0.0",
+    "@capacitor/cli": "^9.2.0"
+  }
+}

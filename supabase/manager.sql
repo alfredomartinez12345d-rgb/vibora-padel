@@ -259,7 +259,7 @@ language sql immutable as $$
     when 'patrimonio' then 150      -- (antiguo) valor del sobre + caja al entrar
     when 'caja_min'   then 10       -- (antiguo) caja mínima al entrar
     when 'caja_ini'   then 100      -- dinero para fichar al entrar
-    when 'inactivo_dias' then 21    -- días sin entrar para salir de una liga pública
+    when 'inactivo_dias' then 100   -- días sin entrar para salir de una liga pública (21; en pausa hasta el lanzamiento en las tiendas)
     when 'sobre_min'  then 45       -- valor mínimo del sobre inicial
     when 'sobre_max'  then 60       -- valor máximo del sobre inicial
     when 'liga_oferta' then 0.10    -- la liga ofrece por lo que está en venta: valor ± 10 %
@@ -347,11 +347,44 @@ begin
             'include_aliases', jsonb_build_object('external_id', to_jsonb(p_users::text[])),
             'headings', jsonb_build_object('en', p_titulo, 'es', p_titulo),
             'contents', jsonb_build_object('en', p_texto, 'es', p_texto),
-            'url', coalesce(v_url, '') || '#fantasy'),
+            'web_url', coalesce(v_url, '') || '#fantasy', 'data', jsonb_build_object('ruta', '#fantasy')),   -- web_url: en la app nativa no abre el navegador
           jsonb_build_object('Content-Type', 'application/json', 'Authorization', 'Key ' || trim(both E' \n\r\t' from v_key));
 exception when others then
   null;   -- un aviso que falla nunca rompe la jugada
 end $$;
+
+-- App nativa (App Store / Google Play): el móvil manda su token de avisos (APNs en iPhone, FCM en Android)
+-- y aquí se apunta en OneSignal con el id del mánager como external_id, el mismo que usan los avisos de la web.
+create table if not exists public.m_movil (
+  user_id uuid not null references auth.users on delete cascade,
+  token text not null,
+  tipo text not null check (tipo in ('ios', 'android')),
+  creado timestamptz not null default now(),
+  primary key (user_id, token));
+alter table public.m_movil enable row level security;
+create or replace function public.m_push_movil(p_token text, p_tipo text) returns void
+language plpgsql security definer set search_path = public as $$
+declare yo uuid := auth.uid(); v_app text; v_key text;
+begin
+  if yo is null then raise exception 'Entra en tu cuenta para activar los avisos.'; end if;
+  if p_tipo not in ('ios', 'android') or coalesce(length(p_token), 0) not between 20 and 4096 then raise exception 'Token no válido.'; end if;
+  insert into m_movil (user_id, token, tipo) values (yo, p_token, p_tipo) on conflict (user_id, token) do update set creado = now();
+  insert into m_avisos (user_id, activo) values (yo, true) on conflict (user_id) do update set activo = true;
+  begin   -- si OneSignal o la clave fallan, el móvil queda apuntado igual y se reintenta al abrir la app
+  select c.valor into v_app from m_config c where c.clave = 'onesignal_app';
+  execute 'select decrypted_secret from vault.decrypted_secrets where name = $1 limit 1' into v_key using 'onesignal_rest_key';
+  if v_app is null or v_key is null then return; end if;
+  perform net.http_post(
+    url := 'https://api.onesignal.com/apps/' || v_app || '/users',
+    body := jsonb_build_object('identity', jsonb_build_object('external_id', yo::text),
+              'subscriptions', jsonb_build_array(jsonb_build_object('type', case p_tipo when 'ios' then 'iOSPush' else 'AndroidPush' end,
+                                                                     'token', p_token, 'enabled', true))),
+    headers := jsonb_build_object('Content-Type', 'application/json', 'Authorization', 'Key ' || trim(both E' \n\r\t' from v_key)));
+  exception when others then null;
+  end;
+end $$;
+revoke execute on function public.m_push_movil(text, text) from public, anon;
+grant execute on function public.m_push_movil(text, text) to authenticated;
 
 create or replace function public.m_fmt(x numeric) returns text
 language sql immutable as $$
@@ -1592,11 +1625,32 @@ language sql security definer set search_path = public as $$
 $$;
 
 -- Reloj: lo llama pg_cron cada minuto. Cierra los mercados a su hora y manda los avisos con hora.
+create table if not exists public.m_avisos_prog (clave text primary key, enviado timestamptz not null default now());
+alter table public.m_avisos_prog enable row level security;
 create or replace function public.m_tick() returns void
 language plpgsql security definer set search_path = public as $$
 declare l record; e m_estado; r record;
 begin
   perform m_procesar_todas();
+  -- ===== Avisos programados (cada uno sale una sola vez: queda apuntado en m_avisos_prog) =====
+  select * into e from m_estado where id = 1;
+  -- Finals: «los clausulazos cierran a las …» (en las 8 h antes del cierre, que es 24 h antes del torneo)
+  if m_modo() = 'finals' and e.proximo_bloqueo is not null
+     and now() between e.proximo_bloqueo - interval '32 hours' and e.proximo_bloqueo - interval '24 hours'
+     and not exists (select 1 from m_avisos_prog where clave = 'clausulas-' || e.proximo_bloqueo) then
+    insert into m_avisos_prog (clave) values ('clausulas-' || e.proximo_bloqueo);
+    perform m_push((select array_agg(distinct m.user_id) from m_miembros m join m_ligas lg on lg.id = m.liga where lg.formato = 'finals' and lg.clausulas),
+      '🔒 Los clausulazos cierran a las ' || to_char((e.proximo_bloqueo - interval '24 hours') at time zone 'Europe/Madrid', 'HH24:MI'),
+      'Últimas horas para robar jugadores con un clausulazo. Después, hasta el torneo, solo se ficha en el mercado.');
+  end if;
+  -- Sobre sin abrir 24 h después de entrar en la liga (una vez por liga)
+  for r in select m.liga, m.user_id, lg.nombre from m_miembros m join m_ligas lg on lg.id = m.liga
+           where not m.sobre_visto and m.unido < now() - interval '24 hours'
+             and not exists (select 1 from m_avisos_prog x where x.clave = 'sobre-' || m.liga || '-' || m.user_id) limit 300 loop
+    insert into m_avisos_prog (clave) values ('sobre-' || r.liga || '-' || r.user_id) on conflict do nothing;
+    perform m_push(array[r.user_id], '🎁 Tu sobre sigue cerrado',
+      'En «' || r.nombre || '» tienes un sobre sin abrir con tu primer jugador. ¡Ábrelo y empieza a fichar!');
+  end loop;
   -- «Tu giro diario está listo»: un aviso por mánager (aunque esté en varias ligas), una vez por giro
   for r in select m.user_id, (array_agg(lg.nombre order by m.giro_ult))[1] as liga, count(*) as n
            from m_miembros m join m_ligas lg on lg.id = m.liga

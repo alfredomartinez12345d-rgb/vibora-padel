@@ -1,0 +1,63 @@
+name: App nativa (iOS y Android)
+
+# Compila la app de las tiendas cada vez que cambia algo en movil/.
+# De momento sin firmar: comprueba que compila y deja los archivos para descargar.
+# Cuando estén las cuentas de Apple y Google, se añaden aquí la firma y la subida a TestFlight y a Google Play.
+on:
+  push:
+    paths: ['movil/**', '.github/workflows/movil.yml']
+  workflow_dispatch:
+
+concurrency:
+  group: movil-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  android:
+    name: Android
+    runs-on: ubuntu-latest
+    defaults: { run: { working-directory: movil } }
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 24, cache: npm, cache-dependency-path: movil/package-lock.json }
+      - uses: actions/setup-java@v4
+        with: { distribution: temurin, java-version: 21 }
+      - run: npm ci
+      - run: npx cap sync android
+      - name: Compilar (debug para probar en el móvil y bundle para Google Play)
+        working-directory: movil/android
+        run: |
+          chmod +x gradlew
+          ./gradlew --no-daemon assembleDebug bundleRelease
+      - uses: actions/upload-artifact@v4
+        with:
+          name: vibora-android
+          path: |
+            movil/android/app/build/outputs/apk/debug/*.apk
+            movil/android/app/build/outputs/bundle/release/*.aab
+          retention-days: 14
+
+  ios:
+    name: iOS
+    runs-on: macos-latest
+    defaults: { run: { working-directory: movil } }
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 24, cache: npm, cache-dependency-path: movil/package-lock.json }
+      - name: Usar el Xcode más nuevo del servidor
+        run: |
+          ls -d /Applications/Xcode*.app
+          X=$(ls -d /Applications/Xcode_*.app | sort -V | tail -1)
+          sudo xcode-select -s "$X"
+          xcodebuild -version
+      - run: npm ci
+      - run: npx cap sync ios
+      - name: Compilar para el simulador (sin firma)
+        working-directory: movil/ios/App
+        run: |
+          xcodebuild -project App.xcodeproj -scheme App -configuration Debug \
+            -sdk iphonesimulator -destination 'generic/platform=iOS Simulator' \
+            CODE_SIGNING_ALLOWED=NO build | tail -40
+          test ${PIPESTATUS[0]} -eq 0
