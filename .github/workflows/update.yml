@@ -145,6 +145,7 @@ jobs:
           mkdir -p _site
           cp index.html manifest.webmanifest sw.js icon-192.png icon-512.png apple-touch-icon.png _site/
           [[ -d fotos ]] && cp -r fotos _site/ || true
+          cp -r legal _site/
 
       # Fantasy (modo mánager): valores, bloqueo de alineaciones, puntos y mercados en Supabase
       - name: Fantasy mánager
