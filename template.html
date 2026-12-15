@@ -656,11 +656,12 @@ nav.bot a[aria-current="page"]{background:none;color:var(--ink);box-shadow:none;
 nav.bot a[aria-current="page"]::before{content:"";position:absolute;top:-6px;left:50%;width:9px;height:9px;margin-left:-4.5px;border-radius:50%;background:radial-gradient(circle at 32% 28%,#FBFFB5 0,#E6F23A 40%,#B9C514 80%)}
 .mxtabs{border-radius:0!important}
 .mxtabs button[aria-current="page"]{background:none!important;color:var(--ink)!important;box-shadow:inset 0 -2px 0 var(--pelota)!important}
-/* cromos: material del marco (bronce, plata, oro) y cristal para la élite; tornillos en las esquinas */
+/* cromos: material del marco (bronce, plata, oro) y negro con lima para la élite; tornillos en las esquinas */
 .cr{border-radius:5px;border:3px solid transparent;background:linear-gradient(180deg,#2A68C8,#163F86) padding-box,var(--bronce) border-box}
 .cr.plata{background:linear-gradient(180deg,#2A68C8,#163F86) padding-box,var(--plata) border-box}
 .cr.oro{background:linear-gradient(180deg,#2A68C8,#163F86) padding-box,var(--oro) border-box}
-.cr.elite{animation:none;background:linear-gradient(180deg,#2A68C8,#163F86) padding-box,linear-gradient(160deg,rgba(255,255,255,.9),rgba(150,190,255,.35) 40%,rgba(255,255,255,.75) 60%,rgba(120,160,230,.45)) border-box}
+.cr.elite{animation:none;background:radial-gradient(circle at 50% 30%,rgba(230,242,58,.22),transparent 62%) padding-box,linear-gradient(180deg,#141a0a,#050605) padding-box,linear-gradient(135deg,#FBFFB5,#E6F23A 40%,#B9C514 70%,#F2FF7A) border-box;box-shadow:0 0 12px rgba(230,242,58,.55)}
+.cr.elite .pr{color:#E6F23A}
 .cr::after{animation:none;background:radial-gradient(circle,#fff 0 1.2px,transparent 1.6px) 3px 3px/calc(100% - 6px) calc(100% - 6px) no-repeat,radial-gradient(circle,#fff 0 1.2px,transparent 1.6px) calc(100% - 3px) 3px/4px 4px no-repeat;opacity:.7}
 .cr.elite::before{display:none}
 .cr .fc{background-color:transparent}
