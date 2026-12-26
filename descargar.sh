@@ -10,21 +10,41 @@ source "$DIR/api.sh"
 echo "==> Descargando temporadas..."
 get_all "$BASE/seasons" "$OUT/seasons"
 
-# Temporada de Premier Padel activa (si no hay, la activa que empezó más tarde)
-SEASON_ID=$(python3 -c "
+# Temporada de Premier Padel: la más reciente que ya tenga algún torneo empezado.
+# (En diciembre la API publica ya la temporada siguiente como activa, sin torneos jugados:
+#  si se cogiera esa, la web se quedaría sin jugadores hasta el primer torneo del año.)
+CANDIDATAS=$(python3 -c "
 import json, glob
 ss = [s for f in glob.glob('$OUT/seasons_*.json') for s in json.load(open(f)).get('data', [])]
-act = [s for s in ss if s.get('status') == 'active'] or ss
-prem = [s for s in act if 'premier' in (s.get('name') or '').lower()] or act
-s = max(prem, key=lambda x: x.get('start_date') or '')
-print(s['id'])
+prem = [s for s in ss if 'premier' in (s.get('name') or '').lower()] or ss
+prem.sort(key=lambda x: x.get('start_date') or '', reverse=True)
+print(' '.join(str(s['id']) for s in prem[:4]))
 ")
+SEASON_ID=""
+for CAND in $CANDIDATAS; do
+  rm -f "$OUT"/tournaments_*.json
+  echo "==> Descargando torneos de la temporada $CAND..."
+  get_all "$BASE/seasons/$CAND/tournaments" "$OUT/tournaments" \
+    || get_all "$BASE/tournaments?season_id=$CAND" "$OUT/tournaments" || continue
+  EMPEZADOS=$(python3 -c "
+import json, glob, datetime
+hoy = datetime.date.today().isoformat()
+ts = [t for f in glob.glob('$OUT/tournaments_*.json') for t in json.load(open(f)).get('data', [])]
+print(sum(1 for t in ts if (t.get('connections') or {}).get('season') == '/api/seasons/$CAND' and (t.get('start_date') or '') <= hoy))
+")
+  echo "  temporada $CAND: $EMPEZADOS torneos empezados"
+  SEASON_ID="$CAND"
+  [[ "$EMPEZADOS" -gt 0 ]] && break
+done
+[[ -n "$SEASON_ID" ]] || { echo "Sin temporadas de Premier Padel" >&2; exit 1; }
+# Si ninguna tenía torneos empezados, se queda la última probada: vuelve a por la más reciente
+if [[ "${EMPEZADOS:-0}" -eq 0 ]]; then
+  SEASON_ID="${CANDIDATAS%% *}"; rm -f "$OUT"/tournaments_*.json
+  get_all "$BASE/seasons/$SEASON_ID/tournaments" "$OUT/tournaments" \
+    || get_all "$BASE/tournaments?season_id=$SEASON_ID" "$OUT/tournaments"
+fi
 echo "$SEASON_ID" > "$OUT/season.txt"
 echo "Temporada: $SEASON_ID"
-
-echo "==> Descargando torneos de la temporada..."
-get_all "$BASE/seasons/$SEASON_ID/tournaments" "$OUT/tournaments" \
-  || get_all "$BASE/tournaments?season_id=$SEASON_ID" "$OUT/tournaments"
 
 # Circuito FIP: solo Platinum y Gold de la temporada FIP activa (los Silver son decenas)
 FIP_SEASON=$(python3 -c "
